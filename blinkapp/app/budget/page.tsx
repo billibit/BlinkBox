@@ -1,5 +1,10 @@
 import { getCurrentUser } from "@/lib/auth";
-import { getBudget } from "@/lib/budget-service";
+import {
+  getCurrentBudgetPeriod,
+  getLatestBudget,
+  getRemainingBudget
+} from "@/lib/budget-service";
+import { currency } from "@/lib/utils";
 import { CreditCard, Save } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -7,39 +12,59 @@ export const dynamic = "force-dynamic";
 export default async function BudgetPage() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const budget = getBudget(user.id);
+  const budget = getLatestBudget(user.id);
+  const period = getCurrentBudgetPeriod(user.id);
+  const remainingBudget = getRemainingBudget(user.id);
 
   return (
     <main className="page">
-      <h1>Budget</h1>
+      <h1>Budget payment</h1>
       <section className="grid">
         <form className="card sunny stack" action="/api/budget" method="post">
-          <h2>Monthly budget</h2>
+          <h2>Period budget</h2>
           <label>
-            Monthly limit
+            Budget amount
             <input
-              name="monthlyLimit"
+              name="budgetAmount"
               type="number"
               min="5"
               step="1"
-              defaultValue={budget ? budget.monthlyLimitCents / 100 : 35}
+              defaultValue={budget ? budget.budgetAmountCents / 100 : 35}
               required
             />
           </label>
           <label>
-            Pause gifting
-            <select name="paused" defaultValue={budget?.paused ? "true" : "false"}>
-              <option value="false">Active</option>
-              <option value="true">Paused</option>
+            Period
+            <select name="periodType" defaultValue={budget?.periodType ?? "monthly"}>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="custom">Custom</option>
             </select>
           </label>
           <label>
-            Rollover
-            <select name="rolloverEnabled" defaultValue={budget?.rolloverEnabled ? "true" : "false"}>
-              <option value="false">Off</option>
-              <option value="true">Enabled</option>
+            Interval count
+            <input
+              name="periodIntervalCount"
+              type="number"
+              min="1"
+              max="12"
+              defaultValue={budget?.periodIntervalCount ?? 1}
+              required
+            />
+          </label>
+          <label>
+            Budget status
+            <select name="status" defaultValue={budget?.status === "paused" ? "paused" : "active"}>
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
             </select>
           </label>
+          {period ? (
+            <p className="muted">
+              Remaining active-period budget: {currency(remainingBudget)}. Window ends{" "}
+              {new Date(period.periodEnd).toLocaleDateString()}.
+            </p>
+          ) : null}
           <button type="submit">
             <Save size={18} strokeWidth={3} />
             Save budget
@@ -55,8 +80,8 @@ export default async function BudgetPage() {
             </button>
           </form>
           <p className="muted">
-            BlinkBox uses secure Stripe setup for future gifts, while the surprise itself stays
-            under wraps.
+            BlinkBox uses secure Stripe setup for future off-session gift charges. Private beta
+            still requires admin approval before budget reservation or charge.
           </p>
         </section>
       </section>

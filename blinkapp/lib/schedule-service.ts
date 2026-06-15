@@ -1,5 +1,5 @@
-import { getRemainingBudget } from "./budget-service";
 import { findCatalogItem } from "./catalog-service";
+import { getActiveBudget, getRemainingBudget } from "./budget-service";
 import { getState } from "./mock-store";
 import { makeId, nextRandomMonthlyDate, nowIso } from "./utils";
 
@@ -15,13 +15,13 @@ export function runDueSchedules(asOf = new Date()) {
 
   for (const schedule of listDueSchedules(asOf)) {
     const user = state.users.find((candidate) => candidate.id === schedule.userId);
-    const budget = state.budgets.find((candidate) => candidate.userId === schedule.userId);
+    const budget = getActiveBudget(schedule.userId);
     const hasPending = state.decisions.some(
       (decision) =>
         decision.userId === schedule.userId && decision.status === "pending_admin_review"
     );
 
-    if (!user || budget?.paused || hasPending) {
+    if (!user || !budget || hasPending) {
       schedule.nextRunAt = nextRandomMonthlyDate(asOf);
       continue;
     }
@@ -44,7 +44,7 @@ export function runDueSchedules(asOf = new Date()) {
       itemId: item.id,
       status: "pending_admin_review" as const,
       reasoningText: buildReasoning(item.id),
-      contextState: "Monthly surprise window is due; using lightweight date/weather context.",
+      contextState: "Configured budget period surprise window is due; using lightweight date/weather context.",
       riskFlags: [],
       createdAt: nowIso()
     };
@@ -61,6 +61,6 @@ export function runDueSchedules(asOf = new Date()) {
 function buildReasoning(itemId: string) {
   const item = findCatalogItem(itemId);
   return item
-    ? `${item.name} fits the user's current budget and keeps the surprise thoughtful and low-risk.`
-    : "Gift candidate fits the user's current budget and safety guardrails.";
+    ? `${item.name} fits the user's remaining budget and keeps the surprise thoughtful and low-risk.`
+    : "Gift candidate fits the user's remaining budget and safety guardrails.";
 }

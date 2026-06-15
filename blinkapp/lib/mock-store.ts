@@ -37,18 +37,42 @@ const initialState: AppState = {
     {
       id: "budget_1",
       userId: "user_beta_1",
-      monthlyLimitCents: 3500,
-      paused: false,
-      rolloverEnabled: false,
+      paymentMethodId: "pm_ref_1",
+      budgetAmountCents: 3500,
+      currency: "usd",
+      periodType: "monthly",
+      periodIntervalCount: 1,
+      periodAnchorAt: "2026-06-01T00:00:00.000Z",
+      periodTimezone: "America/Los_Angeles",
+      status: "active",
+      consentVersion: "blinkbox-budget-payment-v1",
+      consentTextHash: "demo-consent-hash-blinkbox-budget-payment-v1",
+      acceptedAt: now,
+      ipAddress: "127.0.0.1",
+      userAgent: "blinkbox-local",
       createdAt: now
     }
   ],
+  budgetPeriods: [
+    {
+      id: "period_1",
+      budgetId: "budget_1",
+      periodKey: "budget_1:2026-06",
+      periodStart: "2026-06-01T00:00:00.000Z",
+      periodEnd: "2026-07-01T00:00:00.000Z",
+      usedAmountCents: 0,
+      reservedAmountCents: 0,
+      createdAt: now
+    }
+  ],
+  budgetReservations: [],
   paymentMethods: [
     {
       id: "pm_ref_1",
       userId: "user_beta_1",
       stripeCustomerId: "cus_demo_alex",
       stripePaymentMethodId: "pm_demo_saved_card",
+      stripeSetupIntentId: "seti_demo_alex",
       default: true,
       setupComplete: true
     }
@@ -108,7 +132,7 @@ const initialState: AppState = {
       status: "pending_admin_review",
       reasoningText:
         "A calm, low-cost surprise that fits Alex's cozy preference and today's rainy context.",
-      contextState: "Rain expected in San Francisco; monthly surprise window is due.",
+      contextState: "Rain expected in San Francisco; active budget period surprise window is due.",
       riskFlags: [],
       createdAt: now
     }

@@ -72,7 +72,7 @@ BlinkBox/
 │   ├── e2e/
 │   │   ├── onboarding.spec.ts
 │   │   ├── admin-decision.spec.ts
-│   │   ├── payment-intent.spec.ts
+│   │   ├── payment-budget.spec.ts
 │   │   └── feedback.spec.ts
 │   ├── public/
 │   │   ├── icon.svg
@@ -140,7 +140,7 @@ BlinkBox/
 ## Boundary Rules
 
 - Root `AGENTS.md` contains repo-wide instructions for coding agents and contributors.
-- `blinkapp/` owns the customer/admin product application: users, budgets, schedules, decisions, approvals, PaymentIntents, orders, fulfilment state, support, and audit logs.
+- `blinkapp/` owns the customer/admin product application: users, budget payments, budget periods, schedules, decisions, approvals, PaymentIntents, orders, fulfilment state, support, and audit logs.
 - `agents/` owns portable agent capabilities and skills.
 - `docs/` owns PRD, design, architecture diagrams, MVP scope, and implementation planning artifacts.
 - Skills recommend or research; they do not charge cards, approve decisions, mutate order state directly, or fulfil purchases without app-side authorization.

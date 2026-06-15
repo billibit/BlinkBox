@@ -4,7 +4,7 @@ export default function LoginPage() {
       <h1>Login</h1>
       <section className="card">
         <p className="muted">
-          Sign in to manage your monthly surprises, budget, gift history, and support requests.
+          Sign in to manage your surprise budget, gift history, and support requests.
         </p>
         <a className="button" href="/">
           Continue

@@ -9,7 +9,9 @@ export default function AdminOrdersPage() {
   return (
     <main className="page">
       <h1>Orders</h1>
-      <p className="lede">Approved and charged gifts move here for manual admin fulfilment.</p>
+      <p className="lede">
+        Approved gifts move here after budget reservation and successful payment.
+      </p>
       <div className="grid">
         {orders.length ? orders.map((order) => <OrderCard key={order.id} order={order} admin />) : <p className="muted">No orders yet. Approve a decision first.</p>}
       </div>

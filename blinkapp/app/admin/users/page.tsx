@@ -1,5 +1,5 @@
 import { getState } from "@/lib/mock-store";
-import { getBudget } from "@/lib/budget-service";
+import { getLatestBudget, getRemainingBudget } from "@/lib/budget-service";
 import { currency } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -17,19 +17,23 @@ export default function AdminUsersPage() {
               <th>Name</th>
               <th>Email</th>
               <th>Role</th>
-              <th>Monthly budget</th>
+              <th>Budget</th>
+              <th>Remaining budget</th>
+              <th>Status</th>
               <th>Timezone</th>
             </tr>
           </thead>
           <tbody>
             {users.map((user) => {
-              const budget = getBudget(user.id);
+              const budget = getLatestBudget(user.id);
               return (
                 <tr key={user.id}>
                   <td>{user.name}</td>
                   <td>{user.email}</td>
                   <td>{user.role}</td>
-                  <td>{budget ? currency(budget.monthlyLimitCents) : "-"}</td>
+                  <td>{budget ? currency(budget.budgetAmountCents) : "-"}</td>
+                  <td>{budget ? currency(getRemainingBudget(user.id)) : "-"}</td>
+                  <td>{budget?.status ?? "-"}</td>
                   <td>{user.timezone}</td>
                 </tr>
               );

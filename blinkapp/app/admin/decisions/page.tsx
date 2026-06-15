@@ -11,7 +11,8 @@ export default function AdminDecisionsPage() {
     <main className="page">
       <h1>Decision review</h1>
       <p className="lede">
-        Every AI gift must be approved here before a PaymentIntent is created.
+        Every AI gift must be approved here before budget reservation, PaymentIntent creation, or
+        fulfilment.
       </p>
       <form action="/api/schedules/run" method="post" className="actions">
         <button type="submit">

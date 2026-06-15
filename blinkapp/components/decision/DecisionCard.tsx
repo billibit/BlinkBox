@@ -27,7 +27,7 @@ export function DecisionCard({ decision }: { decision: Decision }) {
           <form action={`/api/decisions/${decision.id}/approve`} method="post">
             <button type="submit">
               <BadgeDollarSign size={18} strokeWidth={3} />
-              Approve and charge
+              Approve, reserve budget, and charge
             </button>
           </form>
           <form action={`/api/decisions/${decision.id}/reject`} method="post">

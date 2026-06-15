@@ -4,7 +4,7 @@
 
 This workspace owns:
 
-- Customer onboarding, budget setup, preferences, gift history, feedback, and support.
+- Customer onboarding, budget payment setup, preferences, gift history, feedback, and support.
 - Admin catalog, decision review, order, fulfilment, refund, and support workflows.
 - Route Handlers, Server Actions, domain services, validation, Drizzle schema, migrations, app scripts, and tests.
 - Stripe SetupIntent/Checkout setup mode onboarding and PaymentIntent per-gift charging after admin approval.

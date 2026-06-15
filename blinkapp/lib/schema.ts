@@ -24,6 +24,22 @@ export const orderStatusEnum = pgEnum("order_status", [
   "failed",
   "refunded"
 ]);
+export const budgetStatusEnum = pgEnum("budget_status", [
+  "active",
+  "paused",
+  "canceled",
+  "expired"
+]);
+export const budgetPeriodTypeEnum = pgEnum("budget_period_type", [
+  "weekly",
+  "monthly",
+  "custom"
+]);
+export const budgetReservationStatusEnum = pgEnum("budget_reservation_status", [
+  "reserved",
+  "captured",
+  "released"
+]);
 
 export const users = pgTable("users", {
   id: varchar("id", { length: 64 }).primaryKey(),
@@ -47,17 +63,6 @@ export const addresses = pgTable("addresses", {
   country: varchar("country", { length: 2 }).notNull().default("US")
 });
 
-export const budgets = pgTable("budgets", {
-  id: varchar("id", { length: 64 }).primaryKey(),
-  userId: varchar("user_id", { length: 64 })
-    .notNull()
-    .references(() => users.id),
-  monthlyLimitCents: integer("monthly_limit_cents").notNull(),
-  paused: boolean("paused").notNull().default(false),
-  rolloverEnabled: boolean("rollover_enabled").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
-});
-
 export const paymentMethods = pgTable("payment_methods", {
   id: varchar("id", { length: 64 }).primaryKey(),
   userId: varchar("user_id", { length: 64 })
@@ -65,8 +70,60 @@ export const paymentMethods = pgTable("payment_methods", {
     .references(() => users.id),
   stripeCustomerId: varchar("stripe_customer_id", { length: 255 }).notNull(),
   stripePaymentMethodId: varchar("stripe_payment_method_id", { length: 255 }).notNull(),
+  stripeSetupIntentId: varchar("stripe_setup_intent_id", { length: 255 }),
+  stripeMandateId: varchar("stripe_mandate_id", { length: 255 }),
   isDefault: boolean("is_default").notNull().default(true),
   setupComplete: boolean("setup_complete").notNull().default(false)
+});
+
+export const paymentBudgets = pgTable("payment_budgets", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  userId: varchar("user_id", { length: 64 })
+    .notNull()
+    .references(() => users.id),
+  paymentMethodId: varchar("payment_method_id", { length: 64 }).references(() => paymentMethods.id),
+  budgetAmountCents: integer("budget_amount_cents").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("usd"),
+  periodType: budgetPeriodTypeEnum("period_type").notNull(),
+  periodIntervalCount: integer("period_interval_count").notNull().default(1),
+  periodAnchorAt: timestamp("period_anchor_at", { withTimezone: true }).notNull(),
+  periodTimezone: varchar("period_timezone", { length: 100 }).notNull(),
+  status: budgetStatusEnum("status").notNull().default("active"),
+  consentVersion: varchar("consent_version", { length: 120 }).notNull(),
+  consentTextHash: varchar("consent_text_hash", { length: 255 }).notNull(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull(),
+  ipAddress: varchar("ip_address", { length: 80 }).notNull(),
+  userAgent: text("user_agent").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+});
+
+export const budgetPeriods = pgTable("budget_periods", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  budgetId: varchar("budget_id", { length: 64 })
+    .notNull()
+    .references(() => paymentBudgets.id),
+  periodKey: varchar("period_key", { length: 120 }).notNull(),
+  periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+  periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+  usedAmountCents: integer("used_amount_cents").notNull().default(0),
+  reservedAmountCents: integer("reserved_amount_cents").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+});
+
+export const budgetReservations = pgTable("budget_reservations", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  budgetId: varchar("budget_id", { length: 64 })
+    .notNull()
+    .references(() => paymentBudgets.id),
+  periodKey: varchar("period_key", { length: 120 }).notNull(),
+  orderId: varchar("order_id", { length: 64 }).notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  status: budgetReservationStatusEnum("status").notNull().default("reserved"),
+  idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  capturedAt: timestamp("captured_at", { withTimezone: true }),
+  releasedAt: timestamp("released_at", { withTimezone: true })
 });
 
 export const giftSchedules = pgTable("gift_schedules", {
@@ -118,10 +175,15 @@ export const orders = pgTable("orders", {
   decisionId: varchar("decision_id", { length: 64 })
     .notNull()
     .references(() => decisions.id),
+  budgetId: varchar("budget_id", { length: 64 })
+    .notNull()
+    .references(() => paymentBudgets.id),
+  periodKey: varchar("period_key", { length: 120 }).notNull(),
   itemId: varchar("item_id", { length: 64 })
     .notNull()
     .references(() => giftItems.id),
   amountCents: integer("amount_cents").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("usd"),
   status: orderStatusEnum("status").notNull().default("payment_pending"),
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
   trackingCode: varchar("tracking_code", { length: 255 }),
@@ -136,6 +198,8 @@ export const ledgerEntries = pgTable("ledger_entries", {
     .notNull()
     .references(() => users.id),
   orderId: varchar("order_id", { length: 64 }).references(() => orders.id),
+  budgetId: varchar("budget_id", { length: 64 }).references(() => paymentBudgets.id),
+  periodKey: varchar("period_key", { length: 120 }),
   type: varchar("type", { length: 40 }).notNull(),
   amountCents: integer("amount_cents").notNull(),
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
