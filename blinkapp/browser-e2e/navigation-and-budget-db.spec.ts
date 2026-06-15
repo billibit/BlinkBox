@@ -30,6 +30,7 @@ const pages = [
   { path: "/", heading: "A little surprise, chosen for you.", text: "Begin" },
   { path: "/onboarding", heading: "Onboarding", text: "Tell me about yourself" },
   { path: "/budget", heading: "Budget payment", text: "Remaining active-period budget" },
+  { path: "/payment/setup", heading: "Stripe setup", text: "Payment method" },
   { path: "/gifts", heading: "Gifts", text: "Nothing to reveal yet." },
   { path: "/support", heading: "Support", text: "Open request" },
   { path: "/login", heading: "Login", text: "Continue" },
@@ -105,7 +106,17 @@ test.describe("navigation, page consistency, and budget persistence", () => {
     await page.getByLabel("Budget status").selectOption("paused");
     await page.getByRole("button", { name: "Save budget" }).click();
 
-    await expect(page).toHaveURL(/\/budget$/);
+    await expect(page).toHaveURL(/\/payment\/setup/);
+    await expect(page.getByRole("heading", { name: "Stripe setup" })).toBeVisible();
+    await page.getByLabel("Card number").fill("4242424242424242");
+    await page.getByLabel("Expiry").fill("1234");
+    await page.getByLabel("CVC").fill("123");
+    await page.getByLabel("Name on card").fill("Alex Chen");
+    await page.getByLabel(/I authorize BlinkBox/).check();
+    await page.getByRole("button", { name: "Complete setup" }).click();
+
+    await expect(page).toHaveURL(/\/budget\?setup=complete$/);
+    await expect(page.getByText("Payment setup complete")).toBeVisible();
     await expect(page.getByLabel("Budget amount")).toHaveValue("47");
     await expect(page.getByLabel("Period")).toHaveValue("custom");
     await expect(page.getByLabel("Interval count")).toHaveValue("3");

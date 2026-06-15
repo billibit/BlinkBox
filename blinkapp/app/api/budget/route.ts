@@ -4,7 +4,7 @@ import {
   persistBudgetToDatabase,
   upsertBudget
 } from "@/lib/budget-service";
-import { getDefaultPaymentMethod, startPaymentSetup } from "@/lib/payment-service";
+import { startPaymentSetup } from "@/lib/payment-service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -44,10 +44,6 @@ export async function POST(request: Request) {
     await persistBudgetToDatabase({ user, budget, period });
   }
 
-  if (!getDefaultPaymentMethod(user.id)) {
-    const session = await startPaymentSetup(user.id);
-    return NextResponse.redirect(new URL(session.url, request.url));
-  }
-
-  return NextResponse.redirect(new URL("/budget", request.url));
+  const session = await startPaymentSetup(user.id);
+  return NextResponse.redirect(new URL(session.url, request.url));
 }

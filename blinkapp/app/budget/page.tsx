@@ -4,21 +4,39 @@ import {
   getLatestBudget,
   getRemainingBudget
 } from "@/lib/budget-service";
+import { getDefaultPaymentMethod } from "@/lib/payment-service";
 import { currency } from "@/lib/utils";
-import { CreditCard, Save } from "lucide-react";
+import { CreditCard, Save, ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function BudgetPage() {
+export default async function BudgetPage({
+  searchParams
+}: {
+  searchParams: Promise<{ setup?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) return null;
+  const { setup } = await searchParams;
   const budget = getLatestBudget(user.id);
   const period = getCurrentBudgetPeriod(user.id);
   const remainingBudget = getRemainingBudget(user.id);
+  const paymentMethod = getDefaultPaymentMethod(user.id);
 
   return (
     <main className="page">
       <h1>Budget payment</h1>
+      {setup === "complete" ? (
+        <section className="card mint setup-banner">
+          <h2>
+            <ShieldCheck size={22} strokeWidth={3} /> Payment setup complete
+          </h2>
+          <p className="muted">
+            Your payment method is saved for future approved gift charges. Admin approval is still
+            required before BlinkBox reserves budget, creates a PaymentIntent, or fulfils a gift.
+          </p>
+        </section>
+      ) : null}
       <section className="grid">
         <form className="card sunny stack" action="/api/budget" method="post">
           <h2>Period budget</h2>
@@ -82,6 +100,11 @@ export default async function BudgetPage() {
           <p className="muted">
             BlinkBox uses secure Stripe setup for future off-session gift charges. Private beta
             still requires admin approval before budget reservation or charge.
+          </p>
+          <p className="muted">
+            {paymentMethod
+              ? "A saved card authorization is on file. Saving your budget lets you review and refresh it."
+              : "Save your budget, then complete setup to add a card authorization."}
           </p>
         </section>
       </section>

@@ -52,7 +52,18 @@ test.describe("BlinkBox user scenarios", () => {
     await page.getByLabel("Budget status").selectOption("active");
     await page.getByRole("button", { name: "Save budget" }).click();
 
-    await expect(page).toHaveURL(/\/budget$/);
+    await expect(page).toHaveURL(/\/payment\/setup/);
+    await expect(page.getByRole("heading", { name: "Stripe setup" })).toBeVisible();
+    await expect(page.getByText("SetupIntent").first()).toBeVisible();
+    await page.getByLabel("Card number").fill("4242424242424242");
+    await page.getByLabel("Expiry").fill("1234");
+    await page.getByLabel("CVC").fill("123");
+    await page.getByLabel("Name on card").fill("Alex E2E");
+    await page.getByLabel(/I authorize BlinkBox/).check();
+    await page.getByRole("button", { name: "Complete setup" }).click();
+
+    await expect(page).toHaveURL(/\/budget\?setup=complete$/);
+    await expect(page.getByText("Payment setup complete")).toBeVisible();
     await expect(page.getByLabel("Budget amount")).toHaveValue("64");
     await expect(page.getByLabel("Period")).toHaveValue("weekly");
     await expect(page.getByLabel("Interval count")).toHaveValue("2");

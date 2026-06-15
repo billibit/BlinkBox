@@ -1,11 +1,14 @@
 import { makeId } from "./utils";
 
 export async function createSetupSession(userId: string) {
+  const setupIntentId = makeId("seti_demo");
+
   return {
-    id: makeId("cs_setup"),
+    id: setupIntentId,
     userId,
     mode: "setup" as const,
-    url: "/budget?setup=complete"
+    clientSecret: `${setupIntentId}_secret_demo`,
+    url: `/payment/setup?setup_intent=${setupIntentId}`
   };
 }
 
