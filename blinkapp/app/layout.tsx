@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Gift } from "lucide-react";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,16 +14,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <div className="shell">
           <header className="topbar">
-            <a className="brand" href="/">
+            <Link className="brand" href="/">
               <span className="brand-mark" aria-hidden="true">
                 <Gift size={20} strokeWidth={3} />
               </span>
               BlinkBox
-            </a>
+            </Link>
           </header>
           {children}
           <footer className="site-footer">
-            <a href="/support">Support</a>
+            <Link href="/support">Support</Link>
           </footer>
         </div>
       </body>
