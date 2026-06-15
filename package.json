@@ -9,6 +9,9 @@
     "test": "pnpm --filter blinkapp test",
     "test:e2e": "pnpm --filter blinkapp test:e2e"
   },
+  "devDependencies": {
+    "next": "^15.0.4"
+  },
   "workspaces": [
     "blinkapp",
     "agents"
