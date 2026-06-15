@@ -1,5 +1,7 @@
 # Capped Period Payment Mandate Terms And Conditions
 
+> BlinkBox integration note: this is the draft terms reference. For BlinkBox private beta, customer-facing terms must disclose that every AI gift decision still requires admin approval before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+
 > Draft template for product and legal review. This document is not legal advice and must be reviewed and approved before customer use.
 
 ## 1. Parties

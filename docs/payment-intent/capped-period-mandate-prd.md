@@ -1,5 +1,7 @@
 # PRD - Capped Period Payment Mandate
 
+> BlinkBox integration note: this is the detailed payment mandate reference. For BlinkBox private beta, every AI gift decision still requires admin approval before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+
 | Field | Value |
 | --- | --- |
 | Status | Draft |

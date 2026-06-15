@@ -1,5 +1,7 @@
 # Payment Intent - Architecture Notes
 
+> BlinkBox integration note: this is the generic payment-intent reference. For BlinkBox private beta, every AI gift decision still requires admin approval before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+
 The payment-intent pattern works as one stateful object that tracks a single attempt to move money from create through authorize, capture, settle, and refund.
 
 The intent service is the spine. The client never touches a processor directly; it talks to the intent service, which drives the intent. Sensitive instrument detail goes to the vault and comes back as a token so the system stays out of PCI scope. The intent service orchestrates risk checks, routes to the right rail, and settlement posts to the ledger. Status flows back asynchronously over webhooks.

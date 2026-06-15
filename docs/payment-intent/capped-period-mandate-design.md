@@ -1,5 +1,7 @@
 # Capped Period Mandate - Payment Design
 
+> BlinkBox integration note: this is the detailed payment mandate reference. For BlinkBox private beta, every AI gift decision still requires admin approval before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+
 A customer grants standing authority to charge up to a maximum amount per configured period. The system may charge at any time within that period, the authority renews at the period boundary, and the customer can cancel.
 
 ## What Payment System Fits

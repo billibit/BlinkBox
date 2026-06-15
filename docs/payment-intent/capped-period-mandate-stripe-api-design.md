@@ -1,5 +1,7 @@
 # Capped Period Mandate - Stripe API Design
 
+> BlinkBox integration note: this is the detailed Stripe payment mandate reference. For BlinkBox private beta, every AI gift decision still requires admin approval before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+
 Implement the PRD with Stripe by saving a customer payment method once, then creating off-session `PaymentIntent`s under a locally enforced customer-selected weekly, monthly, or custom period mandate.
 
 Stripe provides the payment primitives, but not a native object that says "this customer may be charged up to $X cumulatively per configured weekly, monthly, or custom period." Responsibility splits:
@@ -28,11 +30,7 @@ The Stripe implementation is described with a 2+1 view set:
 - **System Component Diagram:** runtime components, ownership boundaries, data stores, Stripe APIs, webhook handling, and ledger/reporting integration.
 - **Sequence Diagram:** setup and charge sequence, including the over-cap approval branch.
 
-![2+1 use case diagram for capped period mandate](diagrams/2plus1-use-case-diagram.png)
-
-![2+1 system component diagram for capped period mandate](diagrams/2plus1-system-component-diagram.png)
-
-![2+1 sequence diagram for capped period mandate](diagrams/2plus1-sequence-diagram.png)
+TODO: add the referenced 2+1 diagram assets under `docs/payment-intent/diagrams/` before linking them from this document.
 
 ## Mandate Creation Flow
 

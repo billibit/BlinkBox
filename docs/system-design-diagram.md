@@ -10,20 +10,20 @@ flowchart TB
   end
 
   subgraph blinkapp["blinkapp/ on Vercel"]
-    Web["Next.js web app<br/>onboarding, budget, gift history, feedback"]
+    Web["Next.js web app<br/>onboarding, mandate, gift history, feedback"]
     AdminUI["Admin screens<br/>catalog, decisions, orders, support"]
     API["Route Handlers / Server Actions<br/>synchronous app requests<br/>Zod validation, product actions"]
     Auth["Auth.js / NextAuth<br/>AUTH_SECRET, user sessions, admin roles"]
-    Jobs["TypeScript scheduled jobs<br/>claim monthly schedules<br/>create pending decisions"]
+    Jobs["TypeScript scheduled jobs<br/>claim schedules<br/>create pending decisions"]
   end
 
   subgraph supabase["Supabase"]
-    PG[("Postgres<br/>users, addresses, preferences<br/>gift schedules, budgets, ledger<br/>catalog, decisions, orders<br/>notifications, feedback, support<br/>idempotency")]
+    PG[("Postgres<br/>users, addresses, preferences<br/>gift schedules, mandates, periods, ledger<br/>catalog, decisions, orders<br/>notifications, feedback, support<br/>idempotency")]
     Storage["Private Storage<br/>receipts, gift notes<br/>fulfilment evidence, support files<br/>catalog assets"]
   end
 
   subgraph external["External services"]
-    Stripe["Stripe<br/>Checkout setup, SetupIntent<br/>PaymentIntent charges<br/>refunds, webhooks"]
+    Stripe["Stripe<br/>Checkout setup, SetupIntent<br/>saved payment methods<br/>PaymentIntent charges<br/>refunds, webhooks"]
     Resend["Resend<br/>transactional email"]
     Weather["Weather API<br/>context signals"]
     Supplier["Gift suppliers<br/>manual admin fulfilment"]
@@ -34,7 +34,7 @@ flowchart TB
     GiftSkill["agents/skills/gift-picking<br/>ranked candidates only"]
   end
 
-  BetaUser -->|"sign up, configure preferences, set budget"| Web
+  BetaUser -->|"sign up, configure preferences, set mandate cap"| Web
   BetaUser -->|"view gifts, submit feedback, request support"| Web
   Admin -->|"review and operate"| AdminUI
 
@@ -44,7 +44,7 @@ flowchart TB
   API -->|"read/write product state"| PG
   API -->|"store private artifacts"| Storage
 
-  API -->|"setup method, charge, refund"| Stripe
+  API -->|"setup method, charge approved gift, refund"| Stripe
   Stripe -->|"webhooks"| API
 
   Jobs -->|"claim due schedules"| PG
@@ -65,9 +65,10 @@ flowchart TB
 ## Notes
 
 - Supabase Postgres is the source of truth for product and operational state.
-- Stripe stores payment methods and handles charges/refunds; BlinkBox stores only Stripe references.
-- MVP uses Postgres schedule rows for monthly gift decisions; Supabase Queues are a post-MVP option.
+- Stripe stores payment methods and handles charges/refunds; BlinkBox stores Stripe references plus mandate consent, cap, period, reservation, and ledger state.
+- MVP uses Postgres schedule rows for gift decisions and mandate period rows for cap enforcement; Supabase Queues are a post-MVP option.
 - `blinkapp/` owns approvals, payments, orders, fulfilment state, support, and audit history.
 - `agents/skills` can be deployed separately, but skills recommend only.
+- During private beta, admin approval is required before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
 - `docs/` contains the editable PRD, design docs, Mermaid diagrams, and generated PNG diagrams.
 - Admin actions should append auditable records instead of silently mutating history.
