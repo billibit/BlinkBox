@@ -29,8 +29,9 @@ test.describe("BlinkBox browser flow", () => {
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/payment\/setup/);
-    await expect(page.getByRole("heading", { name: "Stripe setup" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Stripe Checkout setup" })).toBeVisible();
     await expect(page.getByText("$42.00")).toBeVisible();
+    await expect(page.getByLabel("Card number")).toHaveCount(0);
   });
 
   test("requires admin approval before creating an order and payment intent", async ({ page }) => {

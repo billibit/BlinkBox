@@ -66,6 +66,7 @@ const initialState: AppState = {
     }
   ],
   budgetReservations: [],
+  checkoutSetupSessions: [],
   paymentMethods: [
     {
       id: "pm_ref_1",

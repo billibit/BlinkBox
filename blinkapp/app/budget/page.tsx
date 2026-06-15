@@ -29,11 +29,20 @@ export default async function BudgetPage({
       {setup === "complete" ? (
         <section className="card mint setup-banner">
           <h2>
-            <ShieldCheck size={22} strokeWidth={3} /> Payment setup complete
+            <ShieldCheck size={22} strokeWidth={3} /> Stripe setup complete
           </h2>
           <p className="muted">
-            Your payment method is saved for future approved gift charges. Admin approval is still
-            required before BlinkBox reserves budget, creates a PaymentIntent, or fulfils a gift.
+            Your payment method is saved for future approved gift charges. Admin approval remains
+            required before BlinkBox reserves budget, creates a PaymentIntent, charges, advances an
+            order, or fulfils a gift.
+          </p>
+        </section>
+      ) : null}
+      {setup === "failed" || setup === "canceled" ? (
+        <section className="card soft setup-banner" role="alert">
+          <h2>Stripe setup {setup}</h2>
+          <p className="muted">
+            Your budget terms are saved, but the payment method setup was not completed.
           </p>
         </section>
       ) : null}
@@ -85,7 +94,7 @@ export default async function BudgetPage({
           ) : null}
           <button type="submit">
             <Save size={18} strokeWidth={3} />
-            Save budget
+            Save budget and continue to Stripe
           </button>
         </form>
 
@@ -103,8 +112,8 @@ export default async function BudgetPage({
           </p>
           <p className="muted">
             {paymentMethod
-              ? "A saved card authorization is on file. Saving your budget lets you review and refresh it."
-              : "Save your budget, then complete setup to add a card authorization."}
+              ? "A saved Stripe authorization is on file. Saving your budget lets you review and refresh it in Stripe Checkout."
+              : "Save your budget, then complete Stripe Checkout setup to add a card authorization."}
           </p>
         </section>
       </section>

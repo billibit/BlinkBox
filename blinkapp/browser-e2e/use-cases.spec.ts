@@ -34,18 +34,14 @@ async function resetApp(request: APIRequestContext) {
 
 async function completePaymentSetup(page: Page) {
   await expect(page).toHaveURL(/\/payment\/setup/);
-  await expect(page.getByRole("heading", { name: "Stripe setup" })).toBeVisible();
-  await expect(page.getByText("SetupIntent").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stripe Checkout setup" })).toBeVisible();
+  await expect(page.getByText("Stripe Checkout").first()).toBeVisible();
+  await expect(page.getByLabel("Card number")).toHaveCount(0);
 
-  await page.getByLabel("Card number").fill("4242424242424242");
-  await page.getByLabel("Expiry").fill("1234");
-  await page.getByLabel("CVC").fill("123");
-  await page.getByLabel("Name on card").fill("Alex Chen");
-  await page.getByLabel(/I authorize BlinkBox/).check();
-  await page.getByRole("button", { name: "Complete setup" }).click();
+  await page.getByRole("link", { name: "Continue to Stripe Checkout" }).click();
 
   await expect(page).toHaveURL(/\/budget\?setup=complete$/);
-  await expect(page.getByText("Payment setup complete")).toBeVisible();
+  await expect(page.getByText("Stripe setup complete")).toBeVisible();
 }
 
 test.describe("BlinkBox use cases", () => {
@@ -155,6 +151,27 @@ test.describe("BlinkBox use cases", () => {
     await expect(page.getByLabel("Budget amount")).toHaveValue("35");
   });
 
+  test("real Stripe Checkout setup flow can save a test card", async ({ page }) => {
+    test.skip(
+      process.env.RUN_STRIPE_CHECKOUT_E2E !== "1",
+      "Set RUN_STRIPE_CHECKOUT_E2E=1 and Stripe test keys to run the hosted Checkout flow."
+    );
+
+    await page.goto("/budget");
+    await page.getByLabel("Budget amount").fill("74");
+    await page.getByRole("button", { name: "Save budget and continue to Stripe" }).click();
+
+    await expect(page).toHaveURL(/checkout\.stripe\.com/);
+    await page.getByLabel("Card number").fill("4242424242424242");
+    await page.getByLabel("Expiration").fill("1234");
+    await page.getByLabel("CVC").fill("123");
+    await page.getByLabel("Name on card").fill("Alex Chen");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page).toHaveURL(/\/budget\?setup=complete$/);
+    await expect(page.getByText("Stripe setup complete")).toBeVisible();
+  });
+
   test("customer gift area hides details until an admin-approved order is fulfilled", async ({
     page
   }) => {
@@ -209,7 +226,7 @@ test.describe("BlinkBox use cases", () => {
 
     await expect(page).toHaveURL(/\/admin\/decisions\?error=/);
     await expect(page.getByRole("heading", { name: "Approval blocked" })).toBeVisible();
-    await expect(page.getByText("User does not have an active payment budget")).toBeVisible();
+    await expect(page.getByText("Gift exceeds remaining budget")).toBeVisible();
     await expect(page.getByText("pending admin review")).toBeVisible();
 
     await page.goto("/admin/orders");
@@ -227,7 +244,7 @@ test.describe("BlinkBox use cases", () => {
 
     await expect(page).toHaveURL(/\/admin\/decisions\?error=/);
     await expect(page.getByRole("heading", { name: "Approval blocked" })).toBeVisible();
-    await expect(page.getByText("Gift exceeds remaining budget")).toBeVisible();
+    await expect(page.getByText("User does not have an active payment budget")).toBeVisible();
     await expect(page.getByText("pending admin review")).toBeVisible();
 
     await page.goto("/admin/orders");

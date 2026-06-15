@@ -23,8 +23,14 @@ describe("budget setup route", () => {
     const response = await POST(budgetRequest("42"));
 
     expect(response.headers.get("location")).toMatch(
-      /^http:\/\/localhost\/payment\/setup\?setup_intent=seti_demo/
+      /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
     );
+    expect(getState().checkoutSetupSessions[0]).toMatchObject({
+      userId: "user_beta_1",
+      budgetId: "budget_1",
+      provider: "demo_checkout",
+      status: "created"
+    });
     expect(getLatestBudget("user_beta_1")?.budgetAmountCents).toBe(4200);
     expect(getLatestBudget("user_beta_1")?.periodType).toBe("weekly");
   });
@@ -35,7 +41,7 @@ describe("budget setup route", () => {
     const response = await POST(budgetRequest("55"));
 
     expect(response.headers.get("location")).toMatch(
-      /^http:\/\/localhost\/payment\/setup\?setup_intent=seti_demo/
+      /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
     );
     expect(getLatestBudget("user_beta_1")?.budgetAmountCents).toBe(5500);
   });

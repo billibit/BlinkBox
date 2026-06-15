@@ -44,6 +44,6 @@ export async function POST(request: Request) {
     await persistBudgetToDatabase({ user, budget, period });
   }
 
-  const session = await startPaymentSetup(user.id);
+  const session = await startPaymentSetup({ user, requestUrl: request.url });
   return NextResponse.redirect(new URL(session.url, request.url));
 }

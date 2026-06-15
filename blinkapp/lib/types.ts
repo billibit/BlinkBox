@@ -99,6 +99,19 @@ export type PaymentMethod = {
   setupComplete: boolean;
 };
 
+export type CheckoutSetupSession = {
+  id: string;
+  userId: string;
+  budgetId?: string;
+  stripeCustomerId: string;
+  stripeSetupIntentId?: string;
+  stripePaymentMethodId?: string;
+  provider: "stripe_checkout" | "demo_checkout";
+  url: string;
+  status: "created" | "complete" | "failed";
+  createdAt: string;
+};
+
 export type GiftSchedule = {
   id: string;
   userId: string;
@@ -190,6 +203,7 @@ export type AppState = {
   budgets: PaymentBudget[];
   budgetPeriods: BudgetPeriod[];
   budgetReservations: BudgetReservation[];
+  checkoutSetupSessions: CheckoutSetupSession[];
   paymentMethods: PaymentMethod[];
   schedules: GiftSchedule[];
   catalog: GiftItem[];
