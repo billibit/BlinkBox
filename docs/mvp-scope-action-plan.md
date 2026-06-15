@@ -2,7 +2,7 @@
 
 ## MVP Objective
 
-The BlinkBox MVP should prove one core loop: a user can safely give BlinkBox a capped payment mandate, configure gift preferences, receive an AI-selected surprise within the active period cap, understand why it was sent, and provide feedback that improves future decisions.
+The BlinkBox MVP should prove one core loop: a user can safely give BlinkBox a budget payment, configure gift preferences, receive an AI-selected surprise within the active period budget, understand why it was sent, and provide feedback that improves future decisions.
 
 The MVP is not a full autonomous commerce platform yet. It is a trust-building release that validates whether users want AI-mediated surprise gifting and whether the team can operate the gift decision, payment, fulfilment, notification, and feedback loop with enough reliability to learn quickly.
 
@@ -10,7 +10,7 @@ The MVP is not a full autonomous commerce platform yet. It is a trust-building r
 
 | Area | MVP Target |
 | --- | --- |
-| Activation | At least 60% of invited users complete onboarding, including mandate setup, preferences, address, and payment setup. |
+| Activation | At least 60% of invited users complete onboarding, including budget setup, preferences, address, and payment setup. |
 | Trust | Fewer than 2% of orders require payment dispute, refund, or manual reversal. |
 | Gift quality | Average gift rating of 4.0/5 or higher across delivered gifts. |
 | Decision quality | At least 70% of AI-generated gift decisions are approved by admins without requiring engineering changes. |
@@ -25,7 +25,7 @@ Primary MVP persona:
 
 - Curious trend-seeker or early tech adopter.
 - Comfortable with AI experimentation.
-- Willing to set a low capped mandate, such as $15-$30 for the chosen period.
+- Willing to set a low budget payment, such as $15-$30 for the chosen period.
 - Open to physical or digital gifts.
 - Will provide feedback after receiving a surprise.
 
@@ -44,17 +44,17 @@ Secondary personas, such as couples, friend groups, international users, and pre
   - Physical, digital, or either.
   - AI personality selection from a small fixed set.
   - Optional short free-text preference note.
-- Consent screen explaining that BlinkBox may propose gifts within the approved capped mandate and charge only after admin approval during private beta.
+- Consent screen explaining that BlinkBox may propose gifts within the approved budget payment and charge only after admin approval during private beta.
 
-### Mandate and Payment
+### Budget and Payment
 
-- Capped mandate setup with cap amount, currency, period type, period anchor/timezone, and minimum/maximum range.
+- Budget payment setup with budget amount, currency, period type, period anchor/timezone, and minimum/maximum range.
 - Stripe Checkout setup mode / SetupIntent for storing payment methods and capturing reusable off-session consent.
-- PaymentIntent per approved gift event after admin approval and atomic cap reservation.
-- Remaining active-period cap tracking.
+- PaymentIntent per approved gift event after admin approval and atomic budget reservation.
+- Remaining active-period budget tracking.
 - Spending history.
 - Ability to pause/revoke future gifts.
-- Hard enforcement that no off-session purchase exceeds remaining active-period cap.
+- Hard enforcement that no off-session purchase exceeds remaining active-period budget.
 
 ### Gift Catalog
 
@@ -79,7 +79,7 @@ Secondary personas, such as couples, friend groups, international users, and pre
   - Calendar/date.
   - User preference fit.
   - Time since last gift.
-  - Remaining active-period cap.
+  - Remaining active-period budget.
   - Random surprise score.
 - Configurable guardrails:
   - Maximum gifts per month.
@@ -124,7 +124,7 @@ Secondary personas, such as couples, friend groups, international users, and pre
 
 ### Admin Operations
 
-- View users and payment mandates.
+- View users and budget payments.
 - View and edit catalog items.
 - Review AI decisions.
 - Manually approve AI decisions before charge.
@@ -137,9 +137,9 @@ Secondary personas, such as couples, friend groups, international users, and pre
 - Mobile app.
 - MCP adapter or external-agent API.
 - Marketplace of AI personalities.
-- Premium subscriptions beyond the capped mandate model.
+- Premium subscriptions beyond the budget payment model.
 - International shipping.
-- Multi-currency support within one mandate. V1 mandates are single-currency.
+- Multi-currency support within one budget. V1 budgets are single-currency.
 - Fully automated merchant marketplace integrations.
 - Deep emotion detection or camera/sensor-based inference.
 - Social sharing, unboxing feeds, referrals, or viral loops.
@@ -151,7 +151,7 @@ Secondary personas, such as couples, friend groups, international users, and pre
 
 ## Recommended MVP Architecture
 
-Although the long-term design describes microservices, the MVP should use the same V1 stack pattern as the BeyondAgent design docs: Next.js on Vercel, Supabase Postgres as the source of truth, Drizzle migrations, Supabase Storage, Resend, TypeScript background scripts, and Postgres-backed scheduling. Stripe is added as a required BlinkBox dependency for Checkout setup mode / SetupIntents, capped mandate consent, PaymentIntent charges, refunds, and webhook reconciliation.
+Although the long-term design describes microservices, the MVP should use the same V1 stack pattern as the BeyondAgent design docs: Next.js on Vercel, Supabase Postgres as the source of truth, Drizzle migrations, Supabase Storage, Resend, TypeScript background scripts, and Postgres-backed scheduling. Stripe is added as a required BlinkBox dependency for Checkout setup mode / SetupIntents, budget payment consent, PaymentIntent charges, refunds, and webhook reconciliation.
 
 The MVP should start as a modular monolith or small service set. The goal is to preserve domain boundaries without paying the full operational cost of distributed services before product-market learning exists.
 
@@ -164,8 +164,8 @@ Repo layout for the MVP:
 
 Recommended modules:
 
-- **Web App:** User onboarding, mandate dashboard, gift history, feedback, and admin views.
-- **API/Application Backend:** Next.js Route Handlers and Server Actions for auth, user profile, mandates, catalog, decisions, orders, notifications, Stripe webhooks, and admin operations.
+- **Web App:** User onboarding, budget dashboard, gift history, feedback, and admin views.
+- **API/Application Backend:** Next.js Route Handlers and Server Actions for auth, user profile, budgets, catalog, decisions, orders, notifications, Stripe webhooks, and admin operations.
 - **Auth:** Auth.js / NextAuth with `AUTH_SECRET` and role-based admin access.
 - **Database:** Supabase Postgres for core product and operational state.
 - **DB Layer:** Drizzle ORM with TypeScript schema and SQL migrations.
@@ -187,8 +187,8 @@ Minimum entities:
 - User.
 - Address.
 - PaymentMethod.
-- PaymentMandate.
-- MandatePeriod.
+- PaymentBudget.
+- BudgetPeriod.
 - GiftSchedule.
 - GiftItem.
 - Decision.
@@ -200,8 +200,8 @@ Minimum entities:
 
 Important constraints:
 
-- Remaining cap must be calculated from active mandate period used/reserved amounts, with ledger entries as durable transaction history.
-- Mandate reservations, orders, and ledger entries must be idempotent.
+- Remaining budget must be calculated from active budget period used/reserved amounts, with ledger entries as durable transaction history.
+- Budget reservations, orders, and ledger entries must be idempotent.
 - Every decision must be auditable.
 - Payment method details must never be stored directly; only Stripe identifiers should be stored.
 - Support actions should create records instead of mutating history invisibly.
@@ -210,11 +210,11 @@ Important constraints:
 
 ### Phase 0: Product and Operational Setup (Week 1)
 
-1. Define beta launch region, invite size, mandate cap range, period options, and refund policy.
+1. Define beta launch region, invite size, budget range, period options, and refund policy.
 2. Choose initial gift categories and blocked categories.
 3. Select 20-50 MVP catalog items with known availability and fulfilment path.
 4. Define AI personalities for MVP, limited to 3 options.
-5. Write trust and consent copy for capped mandate off-session spending.
+5. Write trust and consent copy for budget payment off-session spending.
 6. Define manual admin fulfilment rules.
 7. Create operational runbooks for failed payment, failed fulfilment, refund, replacement, and disliked gift.
 
@@ -228,10 +228,10 @@ Deliverables:
 ### Phase 1: Foundation Build (Weeks 2-3)
 
 1. Build authentication and user profile flows.
-2. Build onboarding for preferences, address, AI personality, and capped mandate terms.
-3. Integrate Stripe Checkout setup mode / SetupIntent and store Stripe customer/payment references plus mandate consent evidence.
-4. Create core database schema, mandate period accounting, and ledger model.
-5. Build mandate dashboard with remaining active-period cap and pause/revoke control.
+2. Build onboarding for preferences, address, AI personality, and budget payment terms.
+3. Integrate Stripe Checkout setup mode / SetupIntent and store Stripe customer/payment references plus budget consent evidence.
+4. Create core database schema, budget period accounting, and ledger model.
+5. Build budget dashboard with remaining active-period budget and pause/revoke control.
 6. Add gift schedule table and next-run calculation.
 7. Add admin authentication and basic admin shell.
 
@@ -239,7 +239,7 @@ Deliverables:
 
 - User can sign up and complete onboarding.
 - User can attach a payment method.
-- Mandate, consent, cap accounting, and payment references are stored safely.
+- Budget, consent, budget accounting, and payment references are stored safely.
 - Admin can view users and onboarding state.
 
 ### Phase 2: Catalog, Decisioning, and Auditability (Weeks 4-5)
@@ -250,20 +250,20 @@ Deliverables:
 4. Implement rule-based decision engine.
 5. Add AI-generated gift reasoning text.
 6. Add decision audit records.
-7. Add guardrails for mandate status, remaining period cap, gift frequency, blocked categories, and item availability.
+7. Add guardrails for budget status, remaining budget, gift frequency, blocked categories, and item availability.
 8. Build admin decision review and approval view.
 
 Deliverables:
 
 - System can generate eligible gift candidates.
-- System can choose a gift within active period cap and guardrails.
+- System can choose a gift within active period budget and guardrails.
 - Admin can approve or reject each decision before charge.
 - Every decision can be reviewed by support/admin.
 
 ### Phase 3: Orders, Payments, and Fulfilment (Weeks 6-7)
 
 1. Create order lifecycle and order status views.
-2. Implement cap reservation and PaymentIntent charge flow after admin approval.
+2. Implement budget reservation and PaymentIntent charge flow after admin approval.
 3. Add idempotency for reservations, charges, webhooks, and fulfilment actions.
 4. Implement manual admin fulfilment workflow.
 5. Record fulfilment evidence, tracking, and notes in admin.
@@ -273,7 +273,7 @@ Deliverables:
 Deliverables:
 
 - Approved decisions can become orders.
-- Approved orders can reserve cap room and charge the saved payment method with a PaymentIntent.
+- Approved orders can reserve budget and charge the saved payment method with a PaymentIntent.
 - Admin/support can manually fulfil, track, retry, refund, or replace orders.
 
 ### Phase 4: Notifications, Feedback, and Beta Readiness (Weeks 8-9)
@@ -295,7 +295,7 @@ Deliverables:
 ### Phase 5: Private Beta (Weeks 10-12)
 
 1. Invite a small cohort.
-2. Require admin approval for every generated decision before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+2. Require admin approval for every generated decision before budget reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
 3. Track support requests and failed operations daily.
 4. Review gift ratings and comments weekly.
 5. Tune catalog, personality prompts, and decision rules.
@@ -311,9 +311,9 @@ Deliverables:
 
 - Users can complete onboarding without admin help.
 - Stripe payment setup succeeds in test and live modes.
-- No off-session order can exceed remaining active-period cap.
+- No off-session order can exceed remaining active-period budget.
 - Decision engine respects maximum gift frequency.
-- No cap reservation or PaymentIntent is created before admin approval.
+- No budget reservation or PaymentIntent is created before admin approval.
 - Admin can inspect every decision and order.
 - Admin can pause a user.
 - Failed payment does not create a fulfilled order.

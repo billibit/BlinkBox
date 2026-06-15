@@ -1,5 +1,9 @@
-import { getRemainingBudget } from "./budget-service";
 import { findCatalogItem } from "./catalog-service";
+import {
+  getRemainingBudget,
+  releaseBudgetReservation,
+  reserveBudgetForOrder
+} from "./budget-service";
 import { getState } from "./mock-store";
 import { chargeGift } from "./payment-service";
 import type { Order } from "./types";
@@ -30,22 +34,41 @@ export async function approveDecision(decisionId: string, adminId: string) {
     throw new Error("Gift exceeds remaining budget");
   }
 
+  const orderId = makeId("order");
+  const { budget, period } = reserveBudgetForOrder({
+    userId: decision.userId,
+    orderId,
+    amountCents: item.priceCents
+  });
+
   const order: Order = {
-    id: makeId("order"),
+    id: orderId,
     userId: decision.userId,
     decisionId: decision.id,
+    budgetId: budget.id,
+    periodKey: period.periodKey,
     itemId: item.id,
     amountCents: item.priceCents,
+    currency: "usd",
     status: "payment_pending" as const,
     createdAt: nowIso()
   };
 
   state.orders.push(order);
-  const paymentIntentId = await chargeGift({
-    userId: order.userId,
-    orderId: order.id,
-    amountCents: order.amountCents
-  });
+  let paymentIntentId: string;
+  try {
+    paymentIntentId = await chargeGift({
+      userId: order.userId,
+      orderId: order.id,
+      amountCents: order.amountCents,
+      budgetId: order.budgetId,
+      periodKey: order.periodKey
+    });
+  } catch (error) {
+    releaseBudgetReservation(order.id);
+    state.orders = state.orders.filter((candidate) => candidate.id !== order.id);
+    throw error;
+  }
 
   order.stripePaymentIntentId = paymentIntentId;
   order.status = "manual_fulfillment";

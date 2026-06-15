@@ -18,6 +18,12 @@ export type OrderStatus =
 
 export type LedgerEntryType = "charge" | "refund" | "adjustment";
 
+export type BudgetStatus = "active" | "paused" | "canceled" | "expired";
+
+export type BudgetPeriodType = "weekly" | "monthly" | "custom";
+
+export type BudgetReservationStatus = "reserved" | "captured" | "released";
+
 export type User = {
   id: string;
   email: string;
@@ -38,13 +44,48 @@ export type Address = {
   country: string;
 };
 
-export type Budget = {
+export type PaymentBudget = {
   id: string;
   userId: string;
-  monthlyLimitCents: number;
-  paused: boolean;
-  rolloverEnabled: boolean;
+  paymentMethodId?: string;
+  budgetAmountCents: number;
+  currency: "usd";
+  periodType: BudgetPeriodType;
+  periodIntervalCount: number;
+  periodAnchorAt: string;
+  periodTimezone: string;
+  status: BudgetStatus;
+  consentVersion: string;
+  consentTextHash: string;
+  acceptedAt: string;
+  ipAddress: string;
+  userAgent: string;
   createdAt: string;
+};
+
+export type BudgetPeriod = {
+  id: string;
+  budgetId: string;
+  periodKey: string;
+  periodStart: string;
+  periodEnd: string;
+  usedAmountCents: number;
+  reservedAmountCents: number;
+  createdAt: string;
+};
+
+export type BudgetReservation = {
+  id: string;
+  budgetId: string;
+  periodKey: string;
+  orderId: string;
+  amountCents: number;
+  status: BudgetReservationStatus;
+  idempotencyKey: string;
+  expiresAt: string;
+  createdAt: string;
+  capturedAt?: string;
+  releasedAt?: string;
 };
 
 export type PaymentMethod = {
@@ -52,6 +93,8 @@ export type PaymentMethod = {
   userId: string;
   stripeCustomerId: string;
   stripePaymentMethodId: string;
+  stripeSetupIntentId?: string;
+  stripeMandateId?: string;
   default: boolean;
   setupComplete: boolean;
 };
@@ -59,7 +102,7 @@ export type PaymentMethod = {
 export type GiftSchedule = {
   id: string;
   userId: string;
-  cadence: "monthly";
+  cadence: BudgetPeriodType;
   nextRunAt: string;
   lastRunAt?: string;
   paused: boolean;
@@ -95,8 +138,11 @@ export type Order = {
   id: string;
   userId: string;
   decisionId: string;
+  budgetId: string;
+  periodKey: string;
   itemId: string;
   amountCents: number;
+  currency: "usd";
   status: OrderStatus;
   stripePaymentIntentId?: string;
   trackingCode?: string;
@@ -109,6 +155,8 @@ export type LedgerEntry = {
   id: string;
   userId: string;
   orderId?: string;
+  budgetId?: string;
+  periodKey?: string;
   type: LedgerEntryType;
   amountCents: number;
   stripePaymentIntentId?: string;
@@ -139,7 +187,9 @@ export type SupportRequest = {
 export type AppState = {
   users: User[];
   addresses: Address[];
-  budgets: Budget[];
+  budgets: PaymentBudget[];
+  budgetPeriods: BudgetPeriod[];
+  budgetReservations: BudgetReservation[];
   paymentMethods: PaymentMethod[];
   schedules: GiftSchedule[];
   catalog: GiftItem[];

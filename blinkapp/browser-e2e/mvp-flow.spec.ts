@@ -24,12 +24,12 @@ test.describe("BlinkBox browser flow", () => {
   test("lets the customer update budget settings", async ({ page }) => {
     await page.goto("/budget");
 
-    await expect(page.getByRole("heading", { name: "Budget", exact: true })).toBeVisible();
-    await page.getByLabel("Monthly limit").fill("42");
+    await expect(page.getByRole("heading", { name: "Budget payment", exact: true })).toBeVisible();
+    await page.getByLabel("Budget amount").fill("42");
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/budget$/);
-    await expect(page.getByLabel("Monthly limit")).toHaveValue("42");
+    await expect(page.getByLabel("Budget amount")).toHaveValue("42");
   });
 
   test("requires admin approval before creating an order and payment intent", async ({ page }) => {
@@ -39,7 +39,7 @@ test.describe("BlinkBox browser flow", () => {
     await expect(page.getByText("Rainy Day Tea Kit")).toBeVisible();
     await expect(page.getByText("pending admin review")).toBeVisible();
 
-    await page.getByRole("button", { name: "Approve and charge" }).click();
+    await page.getByRole("button", { name: "Approve, reserve budget, and charge" }).click();
 
     await expect(page).toHaveURL(/\/admin\/orders$/);
     await expect(page.getByText("Rainy Day Tea Kit")).toBeVisible();
@@ -49,7 +49,7 @@ test.describe("BlinkBox browser flow", () => {
 
   test("lets admin manually fulfil an approved order", async ({ page }) => {
     await page.goto("/admin/decisions");
-    await page.getByRole("button", { name: "Approve and charge" }).click();
+    await page.getByRole("button", { name: "Approve, reserve budget, and charge" }).click();
 
     await page.getByLabel("Tracking code").fill("TRACK-E2E-123");
     await page.getByLabel("Fulfilment notes").fill("E2E manual fulfilment evidence.");

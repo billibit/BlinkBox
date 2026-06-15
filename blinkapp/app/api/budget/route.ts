@@ -1,13 +1,16 @@
 import { getCurrentUser } from "@/lib/auth";
-import { updateBudget } from "@/lib/budget-service";
+import { upsertBudget } from "@/lib/budget-service";
 import { getDefaultPaymentMethod, startPaymentSetup } from "@/lib/payment-service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 const schema = z.object({
-  monthlyLimit: z.coerce.number().min(5).max(500),
-  paused: z.enum(["true", "false"]),
-  rolloverEnabled: z.enum(["true", "false"])
+  budgetAmount: z.coerce.number().min(5).max(500).optional(),
+  monthlyLimit: z.coerce.number().min(5).max(500).optional(),
+  periodType: z.enum(["weekly", "monthly", "custom"]).default("monthly"),
+  periodIntervalCount: z.coerce.number().int().min(1).max(12).default(1),
+  status: z.enum(["active", "paused"]).default("active"),
+  paused: z.enum(["true", "false"]).optional()
 });
 
 export async function POST(request: Request) {
@@ -16,11 +19,19 @@ export async function POST(request: Request) {
 
   const formData = await request.formData();
   const input = schema.parse(Object.fromEntries(formData));
-  updateBudget({
+  const budgetAmount = input.budgetAmount ?? input.monthlyLimit;
+  if (!budgetAmount) {
+    return NextResponse.json({ error: "Budget amount is required" }, { status: 400 });
+  }
+
+  upsertBudget({
     userId: user.id,
-    monthlyLimitCents: Math.round(input.monthlyLimit * 100),
-    paused: input.paused === "true",
-    rolloverEnabled: input.rolloverEnabled === "true"
+    budgetAmountCents: Math.round(budgetAmount * 100),
+    periodType: input.periodType,
+    periodIntervalCount: input.periodIntervalCount,
+    status: input.paused ? (input.paused === "true" ? "paused" : "active") : input.status,
+    userAgent: request.headers.get("user-agent") ?? "blinkbox-local",
+    ipAddress: request.headers.get("x-forwarded-for") ?? "127.0.0.1"
   });
 
   if (!getDefaultPaymentMethod(user.id)) {

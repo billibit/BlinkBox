@@ -17,8 +17,8 @@ export default function AdminPage() {
         <span className="tiny-note">Operations candy counter</span>
         <h1>Admin</h1>
         <p className="lede">
-          Review AI gift picks, charge with PaymentIntents after approval, and record manual
-          fulfilment.
+          Review AI gift picks, reserve budget, charge with PaymentIntents after approval,
+          and record manual fulfilment.
         </p>
       </section>
       <section className="grid">

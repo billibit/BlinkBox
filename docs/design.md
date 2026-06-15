@@ -2,9 +2,9 @@
 
 ## Overview
 
-BlinkBox is an AI-powered surprise gifting platform that lets a user approve a capped payment mandate, receive an AI-selected surprise inside the active period cap, understand why it was chosen, and provide feedback. The MVP should prove the trust loop before introducing autonomous fulfilment or marketplace automation.
+BlinkBox is an AI-powered surprise gifting platform that lets a user approve a budget payment, receive an AI-selected surprise inside the active period budget, understand why it was chosen, and provide feedback. The MVP should prove the trust loop before introducing autonomous fulfilment or marketplace automation.
 
-The MVP uses the same V1 stack pattern as the BeyondAgent design docs: a modular Next.js app on Vercel, Supabase Postgres as the source of truth, Drizzle migrations, Supabase Storage, Resend email, and narrow TypeScript scripts or scheduled handlers for background work. The repo is organized as `blinkapp/` for the product app, `agents/` for separately deployable agent skills, and `docs/` for product and architecture docs. Stripe Checkout setup mode / SetupIntents save payment methods and capture capped mandate consent; Stripe PaymentIntents charge admin-approved gift events off-session within the active period cap.
+The MVP uses the same V1 stack pattern as the BeyondAgent design docs: a modular Next.js app on Vercel, Supabase Postgres as the source of truth, Drizzle migrations, Supabase Storage, Resend email, and narrow TypeScript scripts or scheduled handlers for background work. The repo is organized as `blinkapp/` for the product app, `agents/` for separately deployable agent skills, and `docs/` for product and architecture docs. Stripe Checkout setup mode / SetupIntents save payment methods and capture budget payment consent; Stripe PaymentIntents charge admin-approved gift events off-session within the active period budget.
 
 ## High-Level Architecture
 
@@ -13,28 +13,28 @@ The MVP is a modular application, not a distributed microservices deployment. Mo
 ### Components
 
 1. **Client Applications**
-   - **Web App:** Next.js web app for signup, onboarding, capped mandate setup, preferences, gift history, support requests, and feedback.
+   - **Web App:** Next.js web app for signup, onboarding, budget payment setup, preferences, gift history, support requests, and feedback.
    - **Admin UI:** Admin screens for user review, catalog management, AI decision review, order approval, manual fulfilment, refunds, and support.
 2. **API Layer**
    - Next.js Route Handlers and Server Actions handle authenticated product flows, Zod validation, Stripe webhooks, status reads, admin operations, and product actions.
 3. **Auth Module**
    - Auth.js / NextAuth handles user sessions and role-based admin access with `AUTH_SECRET`.
 4. **Budget & Payment Module**
-   - Manages capped mandates, saved Stripe references, period cap rows, ledger entries, reservations, and transaction histories. Uses Stripe Checkout setup mode / SetupIntents to save payment methods and PaymentIntents for admin-approved charges. Remaining cap comes from active period accounting and ledger entries, not only mutable fields.
+   - Manages budget payments, saved Stripe references, period budget rows, ledger entries, reservations, and transaction histories. Uses Stripe Checkout setup mode / SetupIntents to save payment methods and PaymentIntents for admin-approved charges. Remaining budget comes from active period accounting and ledger entries, not only mutable fields.
 5. **Schedule & Context Module**
    - Stores each user's next gift run in Supabase Postgres for the configured weekly, monthly, or custom cadence. A scheduled handler or operator script claims due schedules, checks pause/revocation state, gathers lightweight context such as weather/calendar signals, and creates pending gift decisions. No invasive emotion detection is used.
 6. **AI Decision Module**
-   - Uses context, preferences, remaining period cap, guardrails, and random surprise scoring to create a pending gift decision. It selects from the curated catalog, generates reasoning text, and records an audit trail. Private beta decisions require admin approval before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+   - Uses context, preferences, remaining budget, guardrails, and random surprise scoring to create a pending gift decision. It selects from the curated catalog, generates reasoning text, and records an audit trail. Private beta decisions require admin approval before budget reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
 7. **Inventory Module**
    - Maintains a curated catalog of MVP-safe physical and digital gifts with price, category, availability, supplier/fulfilment notes, mood tags, personality tags, and shipping restrictions.
 8. **Order & Manual Fulfilment Module**
-   - Converts admin-approved decisions into orders, reserves cap room, creates PaymentIntents, tracks payment state, and gives admins a workflow for manual fulfilment. Physical and digital gifts are fulfilled manually in MVP. Automated supplier integrations and agentic fulfilment adapters are post-MVP.
+   - Converts admin-approved decisions into orders, reserves budget, creates PaymentIntents, tracks payment state, and gives admins a workflow for manual fulfilment. Physical and digital gifts are fulfilled manually in MVP. Automated supplier integrations and agentic fulfilment adapters are post-MVP.
 9. **Notification Module**
    - Sends email notifications for payment setup, gift/order updates, shipment/tracking, digital delivery, feedback requests, refunds, and support updates. Personalised AI reasoning can be included when safe.
 10. **Feedback & Support Module**
     - Collects ratings, liked/disliked flags, comments, refund/replacement requests, and support actions. Feedback informs future decisions and catalog curation.
 11. **Agent Workspace**
-    - A top-level `agents/` folder contains deployable agent scripts, adapters, and skills. The first likely skill is `agents/skills/gift-picking`, which can research marketplace candidates and return a ranked shortlist. Skills recommend only; BlinkBox still validates guardrails, requires admin approval in beta, reserves cap room, charges via Stripe, and owns fulfilment state.
+    - A top-level `agents/` folder contains deployable agent scripts, adapters, and skills. The first likely skill is `agents/skills/gift-picking`, which can research marketplace candidates and return a ranked shortlist. Skills recommend only; BlinkBox still validates guardrails, requires admin approval in beta, reserves budget, charges via Stripe, and owns fulfilment state.
 12. **Repo Agent Instructions**
     - Root `AGENTS.md` contains repo-wide instructions for coding agents and contributors. It is separate from the deployable `agents/` workspace.
 13. **Documentation Workspace**
@@ -50,23 +50,23 @@ Detailed schema definitions will be created during implementation. MVP entities 
 | Address | address_id (PK), user_id (FK), recipient_name, line1, city, state, zip, country |
 | UserPreference | preference_id (PK), user_id (FK), category, value, blocked_flag |
 | PaymentMethod | payment_id (PK), user_id (FK), stripe_customer_id, stripe_payment_method_id, stripe_setup_intent_id, default_flag |
-| PaymentMandate | mandate_id (PK), user_id (FK), payment_id (FK), cap_amount_minor, currency, period_type, period_interval_count, period_anchor_at, period_timezone, status, consent_version, consent_text_hash |
-| MandatePeriod | period_id (PK), mandate_id (FK), period_key, period_start, period_end, used_amount_minor, reserved_amount_minor, reservation_expires_at |
+| PaymentBudget | budget_id (PK), user_id (FK), payment_id (FK), budget_amount_minor, currency, period_type, period_interval_count, period_anchor_at, period_timezone, status, consent_version, consent_text_hash |
+| BudgetPeriod | period_id (PK), budget_id (FK), period_key, period_start, period_end, used_amount_minor, reserved_amount_minor, reservation_expires_at |
 | GiftSchedule | schedule_id (PK), user_id (FK), cadence, next_run_at, timezone, paused, last_run_at |
 | GiftItem | item_id (PK), name, type, price, stock, mood_tags, personality_tags, supplier_notes |
 | AI_Decision | decision_id (PK), user_id (FK), decision_time, context_state, item_id (FK), reasoning_text, approval_status |
-| Order | order_id (PK), user_id (FK), decision_id (FK), mandate_id (FK), item_id (FK), amount_minor, currency, status, stripe_payment_intent_id |
-| LedgerEntry | entry_id (PK), user_id (FK), order_id (FK), mandate_id (FK), period_key, type, amount_minor, stripe_payment_intent_id, idempotency_key |
+| Order | order_id (PK), user_id (FK), decision_id (FK), budget_id (FK), item_id (FK), amount_minor, currency, status, stripe_payment_intent_id |
+| LedgerEntry | entry_id (PK), user_id (FK), order_id (FK), budget_id (FK), period_key, type, amount_minor, stripe_payment_intent_id, idempotency_key |
 | Notification | notification_id (PK), user_id (FK), order_id (FK), channel, status, idempotency_key |
 | Feedback | feedback_id (PK), order_id (FK), rating, liked_flag, comment, submitted_at |
 | SupportRequest | support_id (PK), user_id (FK), order_id (FK), type, status, resolution |
 
 Important constraints:
 
-- Remaining cap is calculated from mandate period used and reserved amounts, with ledger entries as the durable transaction history.
+- Remaining budget is calculated from budget period used and reserved amounts, with ledger entries as the durable transaction history.
 - Payment method details are never stored directly; only Stripe references are stored.
-- Admin approval is required before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment in private beta.
-- Mandate reservations, orders, PaymentIntents, webhook handlers, fulfilment actions, notifications, refunds, and support actions must be idempotent.
+- Admin approval is required before budget reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment in private beta.
+- Budget reservations, orders, PaymentIntents, webhook handlers, fulfilment actions, notifications, refunds, and support actions must be idempotent.
 - Support actions append records instead of silently rewriting history.
 
 ## Key Workflows
@@ -75,26 +75,26 @@ Important constraints:
 
 1. User accesses the BlinkBox web app.
 2. User registers or signs in.
-3. User sets preferences, blocked categories, shipping address, AI personality, and capped mandate terms: cap amount, currency, period type, anchor, and timezone.
+3. User sets preferences, blocked categories, shipping address, AI personality, and budget payment terms: budget amount, currency, period type, anchor, and timezone.
 4. Backend creates a Stripe Customer if needed.
 5. Backend creates a Stripe Checkout Session in setup mode backed by a SetupIntent.
-6. User accepts BlinkBox mandate terms and completes Stripe-hosted payment method setup.
-7. Stripe webhook confirms setup and BlinkBox stores Stripe references, immutable consent evidence, and the first mandate period row.
+6. User accepts BlinkBox budget payment terms and completes Stripe-hosted payment method setup.
+7. Stripe webhook confirms setup and BlinkBox stores Stripe references, immutable consent evidence, and the first budget period row.
 8. BlinkBox creates the user's GiftSchedule with a random `next_run_at` in the configured gift window.
 
 ### Gift Decision
 
-1. A scheduled handler or operator script claims due GiftSchedule rows where `next_run_at <= now()` and mandate `status = active`.
-2. The Decision module checks mandate status, remaining active-period cap, pause/revocation state, user preferences, blocked categories, gift frequency, and catalog availability.
+1. A scheduled handler or operator script claims due GiftSchedule rows where `next_run_at <= now()` and budget `status = active`.
+2. The Decision module checks budget status, remaining active-period budget, pause/revocation state, user preferences, blocked categories, gift frequency, and catalog availability.
 3. If conditions are met, the module selects a suitable GiftItem and writes an AI_Decision record with `approval_status = pending_admin_review`.
 4. BlinkBox calculates and stores the next random run date for the configured cadence.
 5. Admin is notified that a gift decision needs review.
 
 ### Admin Approval, Charge, and Manual Fulfilment
 
-1. Admin reviews the decision, reasoning, mandate status, remaining period cap, gift candidate, and risk flags.
+1. Admin reviews the decision, reasoning, budget status, remaining budget, gift candidate, and risk flags.
 2. Admin approves, rejects, or requests a new pick.
-3. If approved, BlinkBox atomically reserves cap room, creates an Order, and creates a Stripe PaymentIntent for the exact gift amount.
+3. If approved, BlinkBox atomically reserves budget, creates an Order, and creates a Stripe PaymentIntent for the exact gift amount.
 4. If the PaymentIntent succeeds, the order moves to manual fulfilment.
 5. Admin purchases or sends the gift manually and records tracking, receipt, notes, or fulfilment evidence.
 6. BlinkBox sends the user a notification with the safe personalised note and any tracking/delivery details.
@@ -113,18 +113,18 @@ Important constraints:
 - **Reliability:** Use row-level claiming for due schedules, idempotency keys, Stripe webhook reconciliation, and retryable admin operations. Supabase Queues are post-MVP unless async volume requires them.
 - **Security:** Enforce HTTPS everywhere. Use Auth.js sessions, role-based admin checks, secret manager storage for API keys, and audit logs for payment/order/admin actions.
 - **Privacy:** Avoid storing personally identifiable information beyond what is necessary. Give users clear privacy controls and data deletion options.
-- **Monitoring and Observability:** Track mandate setup, cap reservations, payment failures, due schedule claims, decision generation, admin approvals, fulfilment status, notification sends, refunds, and support requests.
+- **Monitoring and Observability:** Track budget setup, budget reservations, payment failures, due schedule claims, decision generation, admin approvals, fulfilment status, notification sends, refunds, and support requests.
 
 ## Technology Stack Suggestions
 
-- **Frontend:** Next.js + React + TypeScript on Vercel for onboarding, capped mandate setup, gift history, feedback, support, and admin screens.
+- **Frontend:** Next.js + React + TypeScript on Vercel for onboarding, budget payment setup, gift history, feedback, support, and admin screens.
 - **Backend API:** Next.js Route Handlers and Server Actions for product flows, admin operations, Stripe webhooks, decision review, order updates, and status reads.
 - **Authentication:** Auth.js / NextAuth with `AUTH_SECRET` for user sessions and role-based admin access.
-- **Database:** Supabase Postgres as the source of truth for users, addresses, preferences, schedules, payment mandates, mandate periods, ledger transactions, catalog items, AI decisions, orders, notifications, feedback, and support requests.
+- **Database:** Supabase Postgres as the source of truth for users, addresses, preferences, schedules, budget payments, budget periods, ledger transactions, catalog items, AI decisions, orders, notifications, feedback, and support requests.
 - **DB layer:** Drizzle ORM with TypeScript schema in `blinkapp/lib/schema.ts` and generated SQL migrations in `blinkapp/drizzle/`.
 - **Files:** Supabase Storage for private receipts, generated gift notes, fulfilment evidence, support attachments, and optional catalog assets.
 - **Email:** Resend for payment setup notices, gift/order notifications, tracking updates, digital gift delivery, feedback requests, and support updates.
-- **Payments:** Stripe Checkout setup mode / SetupIntents for payment method capture and mandate consent, PaymentIntents for admin-approved off-session charges within the active period cap, plus refunds and webhook reconciliation.
+- **Payments:** Stripe Checkout setup mode / SetupIntents for payment method capture and budget consent, PaymentIntents for admin-approved off-session charges within the active period budget, plus refunds and webhook reconciliation.
 - **Background jobs:** TypeScript scheduled handlers or operator scripts for claiming due gift schedules, creating pending gift decisions, and sending notifications.
 - **Job transport:** Supabase Postgres schedule rows for MVP; Supabase Queues are a post-MVP option for higher-volume async work.
 - **Validation:** Zod for request payloads, admin actions, webhooks, and state transitions.
@@ -135,8 +135,8 @@ See [techstack.md](./techstack.md) for the dedicated MVP stack plan.
 ## Development Plan (Phases)
 
 1. **Prototype (4-6 weeks)**
-   - Develop core web onboarding flow: registration, capped mandate setup, and personality selection.
-   - Integrate Stripe Checkout setup mode / SetupIntent for payment methods and mandate consent.
+   - Develop core web onboarding flow: registration, budget payment setup, and personality selection.
+   - Integrate Stripe Checkout setup mode / SetupIntent for payment methods and budget consent.
    - Implement GiftSchedule and a basic catalog.
    - Create a minimal Decision module with rule-based triggers and pending admin review.
    - Implement admin approval and manual fulfilment tracking.
@@ -144,7 +144,7 @@ See [techstack.md](./techstack.md) for the dedicated MVP stack plan.
    - Improve AI Decision module with personalities, context, and guardrails.
    - Add user feedback loops and basic analytics.
    - Deploy email notifications with Resend.
-   - Implement cap reservation and PaymentIntent charges after admin approval.
+   - Implement budget reservation and PaymentIntent charges after admin approval.
    - Harden idempotency, webhook reconciliation, refunds, and support operations.
 3. **Growth & Agentic Sourcing (post-MVP)**
    - Add `agents/skills/gift-picking` integration for marketplace candidate discovery.
@@ -154,14 +154,14 @@ See [techstack.md](./techstack.md) for the dedicated MVP stack plan.
 
 ## Risks and Mitigations
 
-- **Trust and Payment Concerns:** Users may hesitate to authorise future charges. Mitigate with clear capped mandate consent, strict period caps, admin approval in beta, transparent spending history, easy revocation, and refund options.
+- **Trust and Payment Concerns:** Users may hesitate to authorise future charges. Mitigate with clear budget payment consent, strict period budgets, admin approval in beta, transparent spending history, easy revocation, and refund options.
 - **Gift Quality and Inventory:** Poor-quality gifts will erode trust. Vet catalog items, monitor feedback, and continuously refine inventory. Start with small batches and manual fulfilment.
 - **Manual Fulfilment Load:** Admin fulfilment does not scale indefinitely. Track operational time per gift and automate only the highest-value repeat paths after MVP.
 - **System Complexity:** Keep modules inside the Next.js application and use Supabase Postgres as the source of truth. Add queues or service splits only when operational load justifies them.
 
 ## Future Service Split
 
-The MVP should preserve clear module boundaries in code: user, mandate/payment, schedule/context, decisioning, inventory, order/fulfilment, notification, feedback, and support. These modules can become independently deployed services later if product volume, team ownership, or external integration complexity makes that worth the added operational cost.
+The MVP should preserve clear module boundaries in code: user, budget/payment, schedule/context, decisioning, inventory, order/fulfilment, notification, feedback, and support. These modules can become independently deployed services later if product volume, team ownership, or external integration complexity makes that worth the added operational cost.
 
 The `agents/` workspace has its own boundary. It can be deployed to different machines or scaled separately, but it should communicate with BlinkBox through narrow `blinkapp/` APIs or controlled work items. The app remains the authority for approvals, payments, orders, support, and audit history.
 

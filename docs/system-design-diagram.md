@@ -10,7 +10,7 @@ flowchart TB
   end
 
   subgraph blinkapp["blinkapp/ on Vercel"]
-    Web["Next.js web app<br/>onboarding, mandate, gift history, feedback"]
+    Web["Next.js web app<br/>onboarding, budget, gift history, feedback"]
     AdminUI["Admin screens<br/>catalog, decisions, orders, support"]
     API["Route Handlers / Server Actions<br/>synchronous app requests<br/>Zod validation, product actions"]
     Auth["Auth.js / NextAuth<br/>AUTH_SECRET, user sessions, admin roles"]
@@ -18,7 +18,7 @@ flowchart TB
   end
 
   subgraph supabase["Supabase"]
-    PG[("Postgres<br/>users, addresses, preferences<br/>gift schedules, mandates, periods, ledger<br/>catalog, decisions, orders<br/>notifications, feedback, support<br/>idempotency")]
+    PG[("Postgres<br/>users, addresses, preferences<br/>gift schedules, budgets, periods, ledger<br/>catalog, decisions, orders<br/>notifications, feedback, support<br/>idempotency")]
     Storage["Private Storage<br/>receipts, gift notes<br/>fulfilment evidence, support files<br/>catalog assets"]
   end
 
@@ -34,7 +34,7 @@ flowchart TB
     GiftSkill["agents/skills/gift-picking<br/>ranked candidates only"]
   end
 
-  BetaUser -->|"sign up, configure preferences, set mandate cap"| Web
+  BetaUser -->|"sign up, configure preferences, set budget"| Web
   BetaUser -->|"view gifts, submit feedback, request support"| Web
   Admin -->|"review and operate"| AdminUI
 
@@ -65,10 +65,10 @@ flowchart TB
 ## Notes
 
 - Supabase Postgres is the source of truth for product and operational state.
-- Stripe stores payment methods and handles charges/refunds; BlinkBox stores Stripe references plus mandate consent, cap, period, reservation, and ledger state.
-- MVP uses Postgres schedule rows for gift decisions and mandate period rows for cap enforcement; Supabase Queues are a post-MVP option.
+- Stripe stores payment methods and handles charges/refunds; BlinkBox stores Stripe references plus budget consent, budget, period, reservation, and ledger state.
+- MVP uses Postgres schedule rows for gift decisions and budget period rows for budget enforcement; Supabase Queues are a post-MVP option.
 - `blinkapp/` owns approvals, payments, orders, fulfilment state, support, and audit history.
 - `agents/skills` can be deployed separately, but skills recommend only.
-- During private beta, admin approval is required before cap reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
+- During private beta, admin approval is required before budget reservation, PaymentIntent creation, charge confirmation, order advancement, or fulfilment.
 - `docs/` contains the editable PRD, design docs, Mermaid diagrams, and generated PNG diagrams.
 - Admin actions should append auditable records instead of silently mutating history.

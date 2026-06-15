@@ -13,8 +13,8 @@ export default function HomePage() {
           <span className="tiny-note">BlinkBox</span>
           <h1>A little surprise, chosen for you.</h1>
           <p className="lede">
-            Life is hard. Make yourself happy. Set a monthly budget, and your little AI companion
-            will pick a mystery gift just for you.
+            Life is hard. Make yourself happy. Set up a budget payment, and your little AI
+            companion will propose a mystery gift just for you.
           </p>
           <div className="actions">
             <a className="button" href="/onboarding">
