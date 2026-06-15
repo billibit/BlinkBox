@@ -19,10 +19,18 @@ function budgetRequest(budgetAmount: string) {
 describe("budget setup route", () => {
   beforeEach(() => resetStateForTests());
 
-  it("saves budget terms and stays on the budget page when payment is already set", async () => {
+  it("saves budget terms and starts Stripe setup", async () => {
     const response = await POST(budgetRequest("42"));
 
-    expect(response.headers.get("location")).toBe("http://localhost/budget");
+    expect(response.headers.get("location")).toMatch(
+      /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
+    );
+    expect(getState().checkoutSetupSessions[0]).toMatchObject({
+      userId: "user_beta_1",
+      budgetId: "budget_1",
+      provider: "demo_checkout",
+      status: "created"
+    });
     expect(getLatestBudget("user_beta_1")?.budgetAmountCents).toBe(4200);
     expect(getLatestBudget("user_beta_1")?.periodType).toBe("weekly");
   });
@@ -32,7 +40,9 @@ describe("budget setup route", () => {
 
     const response = await POST(budgetRequest("55"));
 
-    expect(response.headers.get("location")).toBe("http://localhost/budget?setup=complete");
+    expect(response.headers.get("location")).toMatch(
+      /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
+    );
     expect(getLatestBudget("user_beta_1")?.budgetAmountCents).toBe(5500);
   });
 });

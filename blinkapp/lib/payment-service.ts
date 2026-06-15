@@ -2,9 +2,11 @@ import { getState } from "./mock-store";
 import {
   attachPaymentMethodToBudget,
   captureBudgetReservation,
+  getLatestBudget,
   releaseBudgetReservation
 } from "./budget-service";
-import { createPaymentIntent, createSetupSession } from "./stripe";
+import { createPaymentIntent, createSetupSession, retrieveCompletedSetupSession } from "./stripe";
+import type { User } from "./types";
 import { makeId, nowIso } from "./utils";
 
 export function getDefaultPaymentMethod(userId: string) {
@@ -15,30 +17,64 @@ export function getDefaultPaymentMethod(userId: string) {
   );
 }
 
-export async function startPaymentSetup(userId: string) {
-  return createSetupSession(userId);
+export async function startPaymentSetup(input: { user: User; requestUrl: string }) {
+  return createSetupSession({
+    user: input.user,
+    budget: getLatestBudget(input.user.id),
+    requestUrl: input.requestUrl
+  });
 }
 
-export function completeDemoPaymentSetup(userId: string) {
+export async function completePaymentSetupFromSession(input: {
+  userId: string;
+  sessionId: string;
+}) {
+  const session = await retrieveCompletedSetupSession(input.sessionId);
+  if (session.userId !== input.userId) {
+    throw new Error("Checkout session does not belong to the current user");
+  }
+  if (!session.stripePaymentMethodId) {
+    throw new Error("Checkout session did not return a payment method");
+  }
+
+  return upsertSavedPaymentMethod({
+    userId: input.userId,
+    stripeCustomerId: session.stripeCustomerId,
+    stripePaymentMethodId: session.stripePaymentMethodId,
+    stripeSetupIntentId: session.stripeSetupIntentId
+  });
+}
+
+export function upsertSavedPaymentMethod(input: {
+  userId: string;
+  stripeCustomerId: string;
+  stripePaymentMethodId: string;
+  stripeSetupIntentId?: string;
+}) {
   const state = getState();
-  const existing = state.paymentMethods.find((method) => method.userId === userId && method.default);
+  const existing = state.paymentMethods.find(
+    (method) => method.userId === input.userId && method.default
+  );
   if (existing) {
+    existing.stripeCustomerId = input.stripeCustomerId;
+    existing.stripePaymentMethodId = input.stripePaymentMethodId;
+    existing.stripeSetupIntentId = input.stripeSetupIntentId;
     existing.setupComplete = true;
-    attachPaymentMethodToBudget(userId, existing.id);
+    attachPaymentMethodToBudget(input.userId, existing.id);
     return existing;
   }
 
   const method = {
     id: makeId("pm_ref"),
-    userId,
-    stripeCustomerId: `cus_demo_${userId}`,
-    stripePaymentMethodId: `pm_demo_${userId}`,
-    stripeSetupIntentId: makeId("seti_demo"),
+    userId: input.userId,
+    stripeCustomerId: input.stripeCustomerId,
+    stripePaymentMethodId: input.stripePaymentMethodId,
+    stripeSetupIntentId: input.stripeSetupIntentId,
     default: true,
     setupComplete: true
   };
   state.paymentMethods.push(method);
-  attachPaymentMethodToBudget(userId, method.id);
+  attachPaymentMethodToBudget(input.userId, method.id);
   return method;
 }
 

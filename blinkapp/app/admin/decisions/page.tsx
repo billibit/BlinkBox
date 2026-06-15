@@ -4,7 +4,12 @@ import { CalendarDays } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminDecisionsPage() {
+export default async function AdminDecisionsPage({
+  searchParams
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   const decisions = listDecisions();
 
   return (
@@ -20,6 +25,12 @@ export default function AdminDecisionsPage() {
           Run due schedules
         </button>
       </form>
+      {error ? (
+        <section className="card soft setup-banner" role="alert">
+          <h2>Approval blocked</h2>
+          <p className="muted">{error}</p>
+        </section>
+      ) : null}
       <div className="grid section-band">
         {decisions.length ? (
           decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)

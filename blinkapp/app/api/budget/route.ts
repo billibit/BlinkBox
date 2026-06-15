@@ -1,6 +1,10 @@
 import { getCurrentUser } from "@/lib/auth";
-import { upsertBudget } from "@/lib/budget-service";
-import { getDefaultPaymentMethod, startPaymentSetup } from "@/lib/payment-service";
+import {
+  getBudgetPeriod,
+  persistBudgetToDatabase,
+  upsertBudget
+} from "@/lib/budget-service";
+import { startPaymentSetup } from "@/lib/payment-service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -24,7 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Budget amount is required" }, { status: 400 });
   }
 
-  upsertBudget({
+  const budget = upsertBudget({
     userId: user.id,
     budgetAmountCents: Math.round(budgetAmount * 100),
     periodType: input.periodType,
@@ -33,11 +37,13 @@ export async function POST(request: Request) {
     userAgent: request.headers.get("user-agent") ?? "blinkbox-local",
     ipAddress: request.headers.get("x-forwarded-for") ?? "127.0.0.1"
   });
+  const period = getBudgetPeriod(budget);
 
-  if (!getDefaultPaymentMethod(user.id)) {
-    const session = await startPaymentSetup(user.id);
-    return NextResponse.redirect(new URL(session.url, request.url));
+  // Vitest imports route handlers directly; browser E2E should still exercise DB persistence.
+  if (period && process.env.VITEST !== "true") {
+    await persistBudgetToDatabase({ user, budget, period });
   }
 
-  return NextResponse.redirect(new URL("/budget", request.url));
+  const session = await startPaymentSetup({ user, requestUrl: request.url });
+  return NextResponse.redirect(new URL(session.url, request.url));
 }

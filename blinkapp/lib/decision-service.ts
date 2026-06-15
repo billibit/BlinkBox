@@ -1,5 +1,6 @@
 import { findCatalogItem } from "./catalog-service";
 import {
+  getActiveBudget,
   getRemainingBudget,
   releaseBudgetReservation,
   reserveBudgetForOrder
@@ -28,6 +29,10 @@ export async function approveDecision(decisionId: string, adminId: string) {
   const item = findCatalogItem(decision.itemId);
   if (!item || !item.active || item.stock <= 0) {
     throw new Error("Gift item is unavailable");
+  }
+
+  if (!getActiveBudget(decision.userId)) {
+    throw new Error("User does not have an active payment budget");
   }
 
   if (item.priceCents > getRemainingBudget(decision.userId)) {

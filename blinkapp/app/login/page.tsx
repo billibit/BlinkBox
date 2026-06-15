@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function LoginPage() {
   return (
     <main className="page">
@@ -6,9 +8,9 @@ export default function LoginPage() {
         <p className="muted">
           Sign in to manage your surprise budget, gift history, and support requests.
         </p>
-        <a className="button" href="/">
+        <Link className="button" href="/">
           Continue
-        </a>
+        </Link>
       </section>
     </main>
   );

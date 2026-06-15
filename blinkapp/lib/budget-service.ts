@@ -1,4 +1,6 @@
 import { getState } from "./mock-store";
+import postgres from "postgres";
+import { env } from "./env";
 import type { BudgetPeriod, BudgetPeriodType, BudgetReservation, PaymentBudget } from "./types";
 import { addDays, makeId, nowIso } from "./utils";
 
@@ -19,6 +21,10 @@ export function getLatestBudget(userId: string) {
 export function getCurrentBudgetPeriod(userId: string, asOf = new Date()) {
   const budget = getActiveBudget(userId);
   if (!budget) return null;
+  return ensureBudgetPeriod(budget, asOf);
+}
+
+export function getBudgetPeriod(budget: PaymentBudget, asOf = new Date()) {
   return ensureBudgetPeriod(budget, asOf);
 }
 
@@ -105,6 +111,166 @@ export function upsertBudget(input: {
   state.budgets.push(budget);
   ensureBudgetPeriod(budget);
   return budget;
+}
+
+export async function persistBudgetToDatabase(input: {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: "user" | "admin";
+    timezone: string;
+    createdAt: string;
+  };
+  budget: PaymentBudget;
+  period: BudgetPeriod;
+}) {
+  const databaseUrl = env.POSTGRES_URL ?? process.env.BLINKBOX_POSTGRES_URL;
+  if (!databaseUrl) {
+    throw new Error("POSTGRES_URL or BLINKBOX_POSTGRES_URL is required to persist budgets");
+  }
+
+  const sql = postgres(databaseUrl, { max: 1 });
+  const paymentMethod = input.budget.paymentMethodId
+    ? getState().paymentMethods.find((method) => method.id === input.budget.paymentMethodId)
+    : null;
+
+  try {
+    await sql.begin(async (tx) => {
+      await tx`
+        insert into users (id, email, name, role, timezone, created_at)
+        values (
+          ${input.user.id},
+          ${input.user.email},
+          ${input.user.name},
+          ${input.user.role},
+          ${input.user.timezone},
+          ${new Date(input.user.createdAt)}
+        )
+        on conflict (id) do update set
+          email = excluded.email,
+          name = excluded.name,
+          role = excluded.role,
+          timezone = excluded.timezone
+      `;
+
+      if (paymentMethod) {
+        await tx`
+          insert into payment_methods (
+            id,
+            user_id,
+            stripe_customer_id,
+            stripe_payment_method_id,
+            stripe_setup_intent_id,
+            stripe_mandate_id,
+            is_default,
+            setup_complete
+          )
+          values (
+            ${paymentMethod.id},
+            ${paymentMethod.userId},
+            ${paymentMethod.stripeCustomerId},
+            ${paymentMethod.stripePaymentMethodId},
+            ${paymentMethod.stripeSetupIntentId ?? null},
+            ${paymentMethod.stripeMandateId ?? null},
+            ${paymentMethod.default},
+            ${paymentMethod.setupComplete}
+          )
+          on conflict (id) do update set
+            stripe_customer_id = excluded.stripe_customer_id,
+            stripe_payment_method_id = excluded.stripe_payment_method_id,
+            stripe_setup_intent_id = excluded.stripe_setup_intent_id,
+            stripe_mandate_id = excluded.stripe_mandate_id,
+            is_default = excluded.is_default,
+            setup_complete = excluded.setup_complete
+        `;
+      }
+
+      await tx`
+        insert into payment_budgets (
+          id,
+          user_id,
+          payment_method_id,
+          budget_amount_cents,
+          currency,
+          period_type,
+          period_interval_count,
+          period_anchor_at,
+          period_timezone,
+          status,
+          consent_version,
+          consent_text_hash,
+          accepted_at,
+          ip_address,
+          user_agent,
+          created_at
+        )
+        values (
+          ${input.budget.id},
+          ${input.budget.userId},
+          ${paymentMethod ? paymentMethod.id : null},
+          ${input.budget.budgetAmountCents},
+          ${input.budget.currency},
+          ${input.budget.periodType},
+          ${input.budget.periodIntervalCount},
+          ${new Date(input.budget.periodAnchorAt)},
+          ${input.budget.periodTimezone},
+          ${input.budget.status},
+          ${input.budget.consentVersion},
+          ${input.budget.consentTextHash},
+          ${new Date(input.budget.acceptedAt)},
+          ${input.budget.ipAddress},
+          ${input.budget.userAgent},
+          ${new Date(input.budget.createdAt)}
+        )
+        on conflict (id) do update set
+          payment_method_id = excluded.payment_method_id,
+          budget_amount_cents = excluded.budget_amount_cents,
+          currency = excluded.currency,
+          period_type = excluded.period_type,
+          period_interval_count = excluded.period_interval_count,
+          period_anchor_at = excluded.period_anchor_at,
+          period_timezone = excluded.period_timezone,
+          status = excluded.status,
+          consent_version = excluded.consent_version,
+          consent_text_hash = excluded.consent_text_hash,
+          accepted_at = excluded.accepted_at,
+          ip_address = excluded.ip_address,
+          user_agent = excluded.user_agent
+      `;
+
+      await tx`
+        insert into budget_periods (
+          id,
+          budget_id,
+          period_key,
+          period_start,
+          period_end,
+          used_amount_cents,
+          reserved_amount_cents,
+          created_at
+        )
+        values (
+          ${input.period.id},
+          ${input.period.budgetId},
+          ${input.period.periodKey},
+          ${new Date(input.period.periodStart)},
+          ${new Date(input.period.periodEnd)},
+          ${input.period.usedAmountCents},
+          ${input.period.reservedAmountCents},
+          ${new Date(input.period.createdAt)}
+        )
+        on conflict (id) do update set
+          period_key = excluded.period_key,
+          period_start = excluded.period_start,
+          period_end = excluded.period_end,
+          used_amount_cents = excluded.used_amount_cents,
+          reserved_amount_cents = excluded.reserved_amount_cents
+      `;
+    });
+  } finally {
+    await sql.end();
+  }
 }
 
 export function attachPaymentMethodToBudget(userId: string, paymentMethodId: string) {
