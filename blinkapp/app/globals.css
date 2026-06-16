@@ -384,6 +384,87 @@ p svg {
   margin-bottom: var(--space-5);
 }
 
+.budget-complete-page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.budget-success {
+  background: color-mix(in srgb, var(--color-mint) 72%, var(--color-panel));
+  border: 3px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  overflow: hidden;
+  padding: var(--space-6);
+  position: relative;
+}
+
+.budget-success::after {
+  background:
+    linear-gradient(90deg, var(--color-berry) 0 22%, transparent 22% 31%, var(--color-sun) 31% 62%, transparent 62% 70%, var(--color-teal) 70% 100%);
+  border: 3px solid var(--color-line);
+  border-radius: 999px;
+  content: "";
+  height: 18px;
+  position: absolute;
+  right: var(--space-6);
+  top: var(--space-6);
+  transform: rotate(2deg);
+  width: min(180px, 28vw);
+}
+
+.success-mark {
+  align-items: center;
+  background: var(--color-panel);
+  border: 3px solid var(--color-line);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--color-shadow);
+  color: var(--color-ok);
+  display: inline-flex;
+  height: 76px;
+  justify-content: center;
+  width: 76px;
+}
+
+.success-actions {
+  margin-top: var(--space-2);
+}
+
+.success-grid {
+  align-items: start;
+}
+
+.summary-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.summary-list div {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-panel) 84%, transparent);
+  border: 2px solid color-mix(in srgb, var(--color-line) 30%, transparent);
+  border-radius: var(--radius-sm);
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  min-height: 44px;
+  padding: var(--space-3);
+}
+
+.summary-list span {
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.summary-list strong {
+  font-weight: 950;
+  text-align: right;
+}
+
 .button,
 button {
   align-items: center;
