@@ -6,16 +6,9 @@ import {
   releaseBudgetReservation
 } from "./budget-service";
 import { createPaymentIntent, createSetupSession, retrieveCompletedSetupSession } from "./stripe";
+import { getDefaultPaymentMethod } from "./payment-method-service";
 import type { User } from "./types";
 import { makeId, nowIso } from "./utils";
-
-export function getDefaultPaymentMethod(userId: string) {
-  return (
-    getState().paymentMethods.find(
-      (method) => method.userId === userId && method.default && method.setupComplete
-    ) ?? null
-  );
-}
 
 export async function startPaymentSetup(input: { user: User; requestUrl: string }) {
   return createSetupSession({

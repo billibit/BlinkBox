@@ -12,5 +12,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const input = schema.parse(Object.fromEntries(formData));
   resolveSupportRequest(id, input.resolution);
 
-  return NextResponse.redirect(new URL("/admin/support", request.url));
+  return NextResponse.redirect(new URL("/admin/support", request.url), 303);
 }

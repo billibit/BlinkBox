@@ -4,9 +4,10 @@ import {
   getLatestBudget,
   getRemainingBudget
 } from "@/lib/budget-service";
-import { getDefaultPaymentMethod } from "@/lib/payment-service";
+import { BudgetCompleteView } from "./budget-complete-view";
+import { getDefaultPaymentMethod } from "@/lib/payment-method-service";
 import { currency } from "@/lib/utils";
-import { CreditCard, Save, ShieldCheck } from "lucide-react";
+import { CreditCard, Save } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -23,21 +24,20 @@ export default async function BudgetPage({
   const remainingBudget = getRemainingBudget(user.id);
   const paymentMethod = getDefaultPaymentMethod(user.id);
 
+  if (setup === "complete") {
+    return (
+      <BudgetCompleteView
+        budget={budget}
+        period={period}
+        paymentMethod={paymentMethod}
+        remainingBudget={remainingBudget}
+      />
+    );
+  }
+
   return (
     <main className="page">
       <h1>Budget payment</h1>
-      {setup === "complete" ? (
-        <section className="card mint setup-banner">
-          <h2>
-            <ShieldCheck size={22} strokeWidth={3} /> Stripe setup complete
-          </h2>
-          <p className="muted">
-            Your payment method is saved for future approved gift charges. Admin approval remains
-            required before BlinkBox reserves budget, creates a PaymentIntent, charges, advances an
-            order, or fulfils a gift.
-          </p>
-        </section>
-      ) : null}
       {setup === "failed" || setup === "canceled" ? (
         <section className="card soft setup-banner" role="alert">
           <h2>Stripe setup {setup}</h2>

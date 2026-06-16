@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { getCurrentBudgetPeriod, getLatestBudget } from "@/lib/budget-service";
-import { getDefaultPaymentMethod } from "@/lib/payment-service";
+import { getDefaultPaymentMethod } from "@/lib/payment-method-service";
 import { currency } from "@/lib/utils";
 import { CreditCard, LockKeyhole } from "lucide-react";
 

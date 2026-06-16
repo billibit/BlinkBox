@@ -20,5 +20,5 @@ export async function POST(request: Request) {
     message: input.message
   });
 
-  return NextResponse.redirect(new URL("/support", request.url));
+  return NextResponse.redirect(new URL("/support", request.url), 303);
 }

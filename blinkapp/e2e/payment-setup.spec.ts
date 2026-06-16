@@ -10,6 +10,7 @@ describe("Stripe Checkout setup completion", () => {
   it("starts a Checkout setup session with budget metadata", async () => {
     const response = await startSetup(new Request("http://localhost/api/payment/setup"));
 
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(
       /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
     );

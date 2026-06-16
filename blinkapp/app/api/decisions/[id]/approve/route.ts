@@ -11,8 +11,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const message = error instanceof Error ? error.message : "Unable to approve decision";
     const url = new URL("/admin/decisions", request.url);
     url.searchParams.set("error", message);
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(url, 303);
   }
 
-  return NextResponse.redirect(new URL("/admin/orders", request.url));
+  return NextResponse.redirect(new URL("/admin/orders", request.url), 303);
 }

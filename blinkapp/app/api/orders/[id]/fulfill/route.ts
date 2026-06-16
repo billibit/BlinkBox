@@ -17,5 +17,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     fulfillmentNotes: input.fulfillmentNotes
   });
 
-  return NextResponse.redirect(new URL("/admin/orders", request.url));
+  return NextResponse.redirect(new URL("/admin/orders", request.url), 303);
 }
