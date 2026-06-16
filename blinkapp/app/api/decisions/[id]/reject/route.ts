@@ -6,5 +6,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const admin = await requireAdmin();
   const { id } = await context.params;
   rejectDecision(id, admin.id);
-  return NextResponse.redirect(new URL("/admin/decisions", request.url));
+  return NextResponse.redirect(new URL("/admin/decisions", request.url), 303);
 }

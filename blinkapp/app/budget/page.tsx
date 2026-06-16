@@ -4,7 +4,7 @@ import {
   getLatestBudget,
   getRemainingBudget
 } from "@/lib/budget-service";
-import { getDefaultPaymentMethod } from "@/lib/payment-service";
+import { getDefaultPaymentMethod } from "@/lib/payment-method-service";
 import { currency } from "@/lib/utils";
 import { CreditCard, Save, ShieldCheck } from "lucide-react";
 

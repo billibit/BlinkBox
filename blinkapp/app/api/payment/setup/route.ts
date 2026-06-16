@@ -7,5 +7,5 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
   const session = await startPaymentSetup({ user, requestUrl: request.url });
-  return NextResponse.redirect(new URL(session.url, request.url));
+  return NextResponse.redirect(new URL(session.url, request.url), 303);
 }

@@ -45,5 +45,5 @@ export async function POST(request: Request) {
   }
 
   const session = await startPaymentSetup({ user, requestUrl: request.url });
-  return NextResponse.redirect(new URL(session.url, request.url));
+  return NextResponse.redirect(new URL(session.url, request.url), 303);
 }

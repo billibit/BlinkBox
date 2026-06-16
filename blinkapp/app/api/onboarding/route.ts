@@ -17,5 +17,5 @@ export async function POST(request: Request) {
   const stateUser = getState().users.find((candidate) => candidate.id === user.id);
   if (stateUser) stateUser.name = input.name;
 
-  return NextResponse.redirect(new URL("/budget", request.url));
+  return NextResponse.redirect(new URL("/budget", request.url), 303);
 }

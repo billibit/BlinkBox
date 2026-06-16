@@ -22,6 +22,7 @@ describe("budget setup route", () => {
   it("saves budget terms and starts Stripe setup", async () => {
     const response = await POST(budgetRequest("42"));
 
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(
       /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
     );
@@ -40,6 +41,7 @@ describe("budget setup route", () => {
 
     const response = await POST(budgetRequest("55"));
 
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(
       /^http:\/\/localhost\/payment\/setup\?checkout_session=cs_demo/
     );

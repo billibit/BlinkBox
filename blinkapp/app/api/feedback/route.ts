@@ -19,5 +19,5 @@ export async function POST(request: Request) {
     comment: input.comment ?? ""
   });
 
-  return NextResponse.redirect(new URL("/gifts", request.url));
+  return NextResponse.redirect(new URL("/gifts", request.url), 303);
 }
