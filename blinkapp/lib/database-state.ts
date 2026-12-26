@@ -64,7 +64,13 @@ export async function withDatabaseState<T>(operation: () => T | Promise<T>, writ
           const record = encode(row, old);
           const fields = Object.keys(record);
           // JSON populate uses PostgreSQL's native column types and handles nullable columns.
-          await tx`insert into ${tx(tables[key])} (${tx(fields)}) select ${tx(fields)} from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::jsonb) on conflict (id) do update set (${tx(fields.filter(f => f !== "id"))}) = (select ${tx(fields.filter(f => f !== "id"))} from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::jsonb))`;
+          // Build each assignment explicitly. postgres.js treats arrays after UPDATE as indexed objects.
+          const updates = fields.filter(field => field !== "id")
+            .map(field => tx`${tx(field)} = excluded.${tx(field)}`)
+            .reduce((left, right) => tx`${left}, ${right}`);
+          await tx`insert into ${tx(tables[key])} (${tx(fields)}) select ${tx(fields)}
+            from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::jsonb)
+            on conflict (id) do update set ${updates}`;
         }
       }
       if (before.storefrontOpen !== data.storefrontOpen) {

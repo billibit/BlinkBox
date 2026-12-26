@@ -19,9 +19,9 @@ try {
     }
   });
   if (process.env.VERCEL_ENV === 'preview') {
-    const [store] = await sql`update blinkbox_staging.storefront_settings set is_open=false, updated_at=now() where id='storefront' returning is_open`;
-    if (store?.is_open !== false) throw new Error('Staging storefront is not closed');
-    console.log('Verified staging storefront Closed');
+    const [store] = await sql`select is_open from blinkbox_staging.storefront_settings where id='storefront'`;
+    if (typeof store?.is_open !== 'boolean') throw new Error('Staging storefront settings missing');
+    console.log('Verified staging storefront', store.is_open ? 'Open' : 'Closed');
   }
   console.log('Staging schema migrations applied');
 } finally { await sql.end(); }
