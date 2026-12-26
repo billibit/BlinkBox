@@ -1,11 +1,9 @@
-import { findCatalogItem } from "@/lib/catalog-service";
-import type { Decision } from "@/lib/types";
+import type { Decision, GiftItem } from "@/lib/types";
 import { currency } from "@/lib/utils";
 import { StatusBadge } from "../ui/StatusBadge";
 import { BadgeDollarSign, ThumbsDown, WandSparkles } from "lucide-react";
 
-export function DecisionCard({ decision }: { decision: Decision }) {
-  const item = findCatalogItem(decision.itemId);
+export function DecisionCard({ decision, item }: { decision: Decision; item: GiftItem | null }) {
 
   return (
     <section className="card soft">

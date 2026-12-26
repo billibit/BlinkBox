@@ -1,9 +1,13 @@
+import { getAdminUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { withPageState } from "@/lib/database-state";
 import { listSupportRequests } from "@/lib/support-service";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminSupportPage() {
+async function AdminSupportPage() {
+  if (!await getAdminUser()) redirect("/login");
   const requests = listSupportRequests();
 
   return (
@@ -37,3 +41,5 @@ export default function AdminSupportPage() {
     </main>
   );
 }
+
+export default withPageState(AdminSupportPage);

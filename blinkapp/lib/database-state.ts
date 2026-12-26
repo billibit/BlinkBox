@@ -1,0 +1,83 @@
+import postgres from "postgres";
+import { env } from "./env";
+import { stateContext, usesDatabase } from "./state-context";
+import type { AppState } from "./types";
+
+// The existing relational MVP schema remains the source of truth. Staging is
+// deliberately isolated from public/production tables even on the same DB host.
+export const stagingSchema = "blinkbox_staging";
+const tables = {
+  users: "users", addresses: "addresses", emailLoginTokens: "email_login_tokens",
+  termsAcceptances: "terms_acceptances", paymentMethods: "payment_methods",
+  budgets: "payment_budgets", budgetPeriods: "budget_periods", budgetReservations: "budget_reservations",
+  checkoutSetupSessions: "checkout_setup_sessions", schedules: "gift_schedules", catalog: "gift_items",
+  decisions: "decisions", orders: "orders", ledger: "ledger_entries", feedback: "feedback",
+  support: "support_requests", stripeEvents: "stripe_events", notifications: "notifications"
+} as const;
+type Collection = keyof typeof tables;
+type Row = Record<string, unknown> & { id: string };
+const keys = Object.keys(tables) as Collection[];
+const jsonTextFields = new Set(["moodTags", "personalityTags", "riskFlags"]);
+const snake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const camel = (key: string) => key.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+function decode(row: Row): Row {
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => {
+    const field = key === "is_default" ? "default" : camel(key);
+    return [field, value === null ? undefined : jsonTextFields.has(field) ? JSON.parse(String(value)) : (typeof value === "string" && (field.endsWith("At") || field === "periodStart" || field === "periodEnd")) ? new Date(value).toISOString() : value];
+  })) as Row;
+}
+function encode(row: Row, previous?: Row) {
+  return Object.fromEntries([...new Set([...Object.keys(previous ?? {}), ...Object.keys(row)])].map(field => [field === "default" ? "is_default" : snake(field), row[field] === undefined ? null : jsonTextFields.has(field) ? JSON.stringify(row[field]) : row[field]]));
+}
+let pool: ReturnType<typeof postgres> | undefined;
+function database() {
+  if (!env.POSTGRES_URL) throw new Error("Staging database not configured");
+  return pool ??= postgres(env.POSTGRES_URL, { max: 2, prepare: false, connect_timeout: 10 });
+}
+
+export async function withDatabaseState<T>(operation: () => T | Promise<T>, write = true): Promise<T> {
+  if (!usesDatabase() || stateContext.getStore()) return operation();
+  // Production is intentionally disabled until staging is approved.
+  if (process.env.VERCEL_ENV === "production") throw new Error("Production launch is disabled");
+  return database().begin(async tx => {
+    if (!write) await tx`set transaction isolation level repeatable read`;
+    await tx`set local search_path to blinkbox_staging, pg_catalog`;
+    // Serialize MVP mutations, including storefront state and budget reservations.
+    if (write) await tx`select pg_advisory_xact_lock(hashtext('blinkbox-staging-state'))`;
+
+    const data = {} as AppState;
+    const settings = await tx<{ is_open: boolean; updated_by: string | null }[]>`select is_open, updated_by from storefront_settings where id = 'storefront'`;
+    data.storefrontOpen = settings[0]?.is_open === true;
+    data.storefrontUpdatedBy = settings[0]?.updated_by ?? undefined;
+    for (const key of keys) {
+      const rows = await tx<{ row: Row }[]>`select row_to_json(t) as row from ${tx(tables[key])} t`;
+      (data[key] as unknown as Row[]) = rows.map(({ row }) => decode(row));
+    }
+    const before = write ? structuredClone(data) : undefined;
+    const result = await stateContext.run(data, operation);
+    if (before) {
+      for (const key of keys) {
+        const oldRows = new Map((before[key] as unknown as Row[]).map(row => [row.id, row]));
+        for (const row of data[key] as unknown as Row[]) {
+          const old = oldRows.get(row.id);
+          if (JSON.stringify(old) === JSON.stringify(row)) continue;
+          const record = encode(row, old);
+          const fields = Object.keys(record);
+          // JSON populate uses PostgreSQL's native column types and handles nullable columns.
+          await tx`insert into ${tx(tables[key])} (${tx(fields)}) select ${tx(fields)} from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::jsonb) on conflict (id) do update set (${tx(fields.filter(f => f !== "id"))}) = (select ${tx(fields.filter(f => f !== "id"))} from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::jsonb))`;
+        }
+      }
+      if (before.storefrontOpen !== data.storefrontOpen) {
+        await tx`update storefront_settings set is_open=${data.storefrontOpen}, updated_by=${data.storefrontUpdatedBy ?? null}, updated_at=now() where id='storefront'`;
+      }
+    }
+    return result;
+  }) as Promise<T>;
+}
+
+export function withRouteState<A extends unknown[], T>(handler: (...args: A) => Promise<T>) {
+  return (...args: A) => withDatabaseState(() => handler(...args));
+}
+export function withPageState<P, T>(page: (props: P) => T | Promise<T>) {
+  return (props: P) => withDatabaseState(() => page(props), false);
+}

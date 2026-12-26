@@ -1,5 +1,7 @@
 export type Role = "user" | "admin";
 
+export type UserStatus = "anonymous" | "email_pending" | "verified";
+
 export type GiftType = "physical" | "digital";
 
 export type DecisionStatus =
@@ -24,12 +26,20 @@ export type BudgetPeriodType = "weekly" | "monthly" | "custom";
 
 export type BudgetReservationStatus = "reserved" | "captured" | "released";
 
+export type TermsType = "general" | "budget_payment";
+
 export type User = {
   id: string;
-  email: string;
+  email?: string | null;
+  pendingEmail?: string;
   name: string;
   role: Role;
+  isAdmin: boolean;
+  status: UserStatus;
   timezone: string;
+  aboutYourself?: string;
+  emailVerifiedAt?: string;
+  lastLoginAt?: string;
   createdAt: string;
 };
 
@@ -38,10 +48,35 @@ export type Address = {
   userId: string;
   recipientName: string;
   line1: string;
+  line2?: string;
   city: string;
   state: string;
   zip: string;
   country: string;
+};
+
+export type CollectedShippingAddress = Omit<Address, "id" | "userId">;
+
+export type EmailLoginToken = {
+  id: string;
+  userId: string;
+  email: string;
+  tokenHash: string;
+  expiresAt: string;
+  createdAt: string;
+  usedAt?: string;
+};
+
+export type TermsAcceptance = {
+  id: string;
+  userId: string;
+  termsType: TermsType;
+  version: string;
+  textHash: string;
+  acceptedAt: string;
+  ipAddress: string;
+  userAgent: string;
+  subjectId?: string;
 };
 
 export type PaymentBudget = {
@@ -109,7 +144,10 @@ export type CheckoutSetupSession = {
   provider: "stripe_checkout" | "demo_checkout";
   url: string;
   status: "created" | "complete" | "failed";
+  shippingAddress?: CollectedShippingAddress;
+  customerEmail?: string;
   createdAt: string;
+  consentAcceptedAt?: string;
 };
 
 export type GiftSchedule = {
@@ -158,6 +196,8 @@ export type Order = {
   currency: "usd";
   status: OrderStatus;
   stripePaymentIntentId?: string;
+  stripeCustomerId?: string;
+  stripePaymentMethodId?: string;
   trackingCode?: string;
   fulfillmentNotes?: string;
   createdAt: string;
@@ -197,9 +237,17 @@ export type SupportRequest = {
   createdAt: string;
 };
 
+export type Notification = { id: string; userId: string; subject: string; message: string; status: "pending" | "sent"; createdAt: string; sentAt?: string };
+
 export type AppState = {
+  notifications: Notification[];
+  storefrontOpen: boolean;
+  storefrontUpdatedBy?: string;
+  stripeEvents: { id: string; type: string; createdAt: string }[];
   users: User[];
   addresses: Address[];
+  emailLoginTokens: EmailLoginToken[];
+  termsAcceptances: TermsAcceptance[];
   budgets: PaymentBudget[];
   budgetPeriods: BudgetPeriod[];
   budgetReservations: BudgetReservation[];

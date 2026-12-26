@@ -1,3 +1,5 @@
+import { withRouteState } from "@/lib/database-state";
+import { requireAdmin } from "@/lib/auth";
 import { fulfillOrder } from "@/lib/order-service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -7,15 +9,26 @@ const schema = z.object({
   fulfillmentNotes: z.string().min(1)
 });
 
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: Request, context: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const { id } = await context.params;
   const formData = await request.formData();
   const input = schema.parse(Object.fromEntries(formData));
-  fulfillOrder({
-    orderId: id,
-    trackingCode: input.trackingCode,
-    fulfillmentNotes: input.fulfillmentNotes
-  });
+  try {
+    fulfillOrder({
+      orderId: id,
+      trackingCode: input.trackingCode,
+      fulfillmentNotes: input.fulfillmentNotes
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Fulfilment blocked";
+    return NextResponse.redirect(
+      new URL(`/admin/orders?error=${encodeURIComponent(message)}`, request.url),
+      303
+    );
+  }
 
   return NextResponse.redirect(new URL("/admin/orders", request.url), 303);
 }
+
+export const POST = withRouteState(handlePOST);

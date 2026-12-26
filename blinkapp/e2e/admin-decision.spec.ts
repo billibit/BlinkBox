@@ -3,7 +3,10 @@ import { approveDecision } from "../lib/decision-service";
 import { getState, resetStateForTests } from "../lib/mock-store";
 
 describe("admin decision flow", () => {
-  beforeEach(() => resetStateForTests());
+  beforeEach(() => {
+    resetStateForTests();
+    getState().paymentMethods.push({ id: "pm_ref_demo", userId: "user_beta_1", stripeCustomerId: "cus_demo_beta", stripePaymentMethodId: "pm_demo_beta", default: true, setupComplete: true });
+  });
 
   it("does not create an order before admin approval", () => {
     expect(getState().decisions[0]?.status).toBe("pending_admin_review");

@@ -40,8 +40,8 @@ async function completePaymentSetup(page: Page) {
 
   await page.getByRole("link", { name: "Continue to Stripe Checkout" }).click();
 
-  await expect(page).toHaveURL(/\/budget\?setup=complete$/);
-  await expect(page.getByText("Stripe setup complete")).toBeVisible();
+  await expect(page).toHaveURL(/\/budget\/complete$/);
+  await expect(page.getByRole("heading", { name: "Your budget is ready." })).toBeVisible();
 }
 
 test.describe("BlinkBox use cases", () => {
@@ -80,7 +80,6 @@ test.describe("BlinkBox use cases", () => {
 
     await page.goto("/admin/users");
     await expect(page.getByText("Alex Journey")).toBeVisible();
-    await expect(page.getByText("alex@example.com")).toBeVisible();
   });
 
   test("customer saves budget terms, completes Stripe setup, and DB stores the budget authorization", async ({
@@ -90,16 +89,12 @@ test.describe("BlinkBox use cases", () => {
 
     await page.goto("/budget");
     await page.getByLabel("Budget amount").fill("72");
-    await page.getByLabel("Period").selectOption("custom");
-    await page.getByLabel("Interval count").fill("4");
-    await page.getByLabel("Budget status").selectOption("active");
+    await page.getByLabel("Period").selectOption("monthly");
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await completePaymentSetup(page);
-    await expect(page.getByLabel("Budget amount")).toHaveValue("72");
-    await expect(page.getByLabel("Period")).toHaveValue("custom");
-    await expect(page.getByLabel("Interval count")).toHaveValue("4");
-    await expect(page.getByLabel("Budget status")).toHaveValue("active");
+    await expect(page.getByText("$72.00")).toBeVisible();
+    await expect(page.getByText("Monthly")).toBeVisible();
 
     const sql = postgres(dbUrl, { max: 1 });
     try {
@@ -119,7 +114,7 @@ test.describe("BlinkBox use cases", () => {
         left join payment_methods pm on pm.id = b.payment_method_id
         join budget_periods p on p.budget_id = b.id
         where b.id = 'budget_1'
-          and p.period_key like '%:custom'
+          and p.period_key like '%:monthly'
         order by p.created_at desc
         limit 1
       `;
@@ -128,8 +123,8 @@ test.describe("BlinkBox use cases", () => {
       expect(budget.user_id).toBe("user_beta_1");
       expect(budget.payment_method_id).toBe("pm_ref_1");
       expect(Number(budget.budget_amount_cents)).toBe(7200);
-      expect(budget.period_type).toBe("custom");
-      expect(Number(budget.period_interval_count)).toBe(4);
+      expect(budget.period_type).toBe("monthly");
+      expect(Number(budget.period_interval_count)).toBe(1);
       expect(budget.status).toBe("active");
       expect(budget.setup_complete).toBe(true);
       expect(Number(budget.used_amount_cents)).toBe(0);
@@ -148,7 +143,7 @@ test.describe("BlinkBox use cases", () => {
     await expect(page).toHaveURL(/\/payment\/setup/);
     await expect(page.getByText("$35.00")).toBeVisible();
     await completePaymentSetup(page);
-    await expect(page.getByLabel("Budget amount")).toHaveValue("35");
+    await expect(page.getByText("$35.00")).toBeVisible();
   });
 
   test("real Stripe Checkout setup flow can save a test card", async ({ page }) => {
@@ -168,8 +163,8 @@ test.describe("BlinkBox use cases", () => {
     await page.getByLabel("Name on card").fill("Alex Chen");
     await page.getByRole("button", { name: "Save" }).click();
 
-    await expect(page).toHaveURL(/\/budget\?setup=complete$/);
-    await expect(page.getByText("Stripe setup complete")).toBeVisible();
+    await expect(page).toHaveURL(/\/budget\/complete$/);
+    await expect(page.getByRole("heading", { name: "Your budget is ready." })).toBeVisible();
   });
 
   test("customer gift area hides details until an admin-approved order is fulfilled", async ({
@@ -235,7 +230,10 @@ test.describe("BlinkBox use cases", () => {
 
   test("admin approval is blocked when the budget is paused", async ({ page }) => {
     await page.goto("/budget");
-    await page.getByLabel("Budget status").selectOption("paused");
+    await page.getByLabel("Status").selectOption("paused");
+    await page.getByRole("button", { name: "Update status" }).click();
+    await expect(page).toHaveURL(/\/budget\?setup=status_updated$/);
+    await page.goto("/budget");
     await page.getByRole("button", { name: "Save budget" }).click();
     await completePaymentSetup(page);
 

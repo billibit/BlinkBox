@@ -1,4 +1,7 @@
+import { withRouteState } from "@/lib/database-state";
 import { createFeedback } from "@/lib/feedback-service";
+import { getCurrentUser } from "@/lib/auth";
+import { getOrderView } from "@/lib/order-service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -9,9 +12,17 @@ const schema = z.object({
   comment: z.string().optional()
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
   const formData = await request.formData();
   const input = schema.parse(Object.fromEntries(formData));
+  const order = getOrderView(input.orderId);
+  if (!order || order.userId !== user.id) {
+    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  }
+
   createFeedback({
     orderId: input.orderId,
     rating: input.rating,
@@ -21,3 +32,5 @@ export async function POST(request: Request) {
 
   return NextResponse.redirect(new URL("/gifts", request.url), 303);
 }
+
+export const POST = withRouteState(handlePOST);

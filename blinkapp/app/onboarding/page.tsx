@@ -1,11 +1,20 @@
+import { isStorefrontOpen } from "@/lib/storefront-service";
+import { redirect } from "next/navigation";
+import { withPageState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
 import { Sparkles } from "lucide-react";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-export default async function OnboardingPage() {
-  const user = await getCurrentUser();
-  if (!user) return null;
+async function OnboardingPage({
+  searchParams
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  if (!isStorefrontOpen()) redirect("/");
+  const user = await getCurrentUser({ allowSeedFallback: false });
+  const { error } = await searchParams;
 
   return (
     <main className="page">
@@ -18,17 +27,35 @@ export default async function OnboardingPage() {
       <section className="onboarding-flow">
         <form className="card soft stack center-card" action="/api/onboarding" method="post">
           <h2>Tell me about yourself</h2>
+          {error ? (
+            <p className="muted" role="alert">
+              {error === "terms_required"
+                ? "Please accept the BlinkBox Terms and Conditions before continuing."
+                : "Please check your onboarding details and try again."}
+            </p>
+          ) : null}
           <label>
             Name
-            <input name="name" defaultValue={user.name} required />
+            <input name="name" defaultValue={user?.name ?? ""} required />
           </label>
           <label>
             Tell me about yourself
             <textarea
               name="aboutYourself"
               placeholder="Things you love, things you avoid, tiny joys, hobbies, colors, snacks, routines, moods..."
+              defaultValue={user?.aboutYourself ?? ""}
               required
             />
+          </label>
+          <label className="check-row">
+            <input name="acceptedTerms" type="checkbox" required />
+            <span>
+              I accept the BlinkBox{" "}
+              <Link href="/terms" target="_blank">
+                Terms and Conditions
+              </Link>
+              .
+            </span>
           </label>
           <button type="submit">
             <Sparkles size={18} strokeWidth={3} />
@@ -47,3 +74,5 @@ export default async function OnboardingPage() {
     </main>
   );
 }
+
+export default withPageState(OnboardingPage);

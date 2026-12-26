@@ -1,3 +1,4 @@
+import { withRouteState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
 import { createSupportRequest } from "@/lib/support-service";
 import { NextResponse } from "next/server";
@@ -8,7 +9,7 @@ const schema = z.object({
   message: z.string().min(1)
 });
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
@@ -22,3 +23,5 @@ export async function POST(request: Request) {
 
   return NextResponse.redirect(new URL("/support", request.url), 303);
 }
+
+export const POST = withRouteState(handlePOST);

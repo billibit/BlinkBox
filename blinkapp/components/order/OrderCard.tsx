@@ -1,11 +1,9 @@
-import { findCatalogItem } from "@/lib/catalog-service";
-import type { Order } from "@/lib/types";
+import type { Order, GiftItem } from "@/lib/types";
 import { currency } from "@/lib/utils";
 import { StatusBadge } from "../ui/StatusBadge";
 import { MessageCircleHeart, PackageCheck, Truck } from "lucide-react";
 
-export function OrderCard({ order, admin = false }: { order: Order; admin?: boolean }) {
-  const item = findCatalogItem(order.itemId);
+export function OrderCard({ order, item, admin = false }: { order: Order; item: GiftItem | null; admin?: boolean }) {
 
   return (
     <section className="card mint">
@@ -19,7 +17,7 @@ export function OrderCard({ order, admin = false }: { order: Order; admin?: bool
       {admin ? (
         <p>
           <strong>{currency(order.amountCents)}</strong>
-          {order.stripePaymentIntentId ? " · Payment confirmed" : ""}
+          {order.status === "payment_pending" ? " · Payment pending" : order.stripePaymentIntentId ? " · Stripe payment recorded" : ""}
         </p>
       ) : (
         <p className="muted">Details stay tucked away until the reveal.</p>
@@ -46,6 +44,8 @@ export function OrderCard({ order, admin = false }: { order: Order; admin?: bool
           </button>
         </form>
       ) : null}
+      {admin && order.status === "payment_pending" && <form action={`/api/decisions/${order.decisionId}/approve`} method="post"><button type="submit">Reconcile / retry payment</button></form>}
+      {admin && ["manual_fulfillment", "paid", "fulfilled"].includes(order.status) && <form action={`/api/orders/${order.id}/refund`} method="post"><button className="danger" type="submit">Refund full test payment</button></form>}
       {!admin && order.status === "fulfilled" ? (
         <div className="actions">
           <a className="button secondary" href={`/feedback/${order.id}`}>

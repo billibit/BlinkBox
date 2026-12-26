@@ -1,70 +1,51 @@
-import { getBudgetPeriod, getLatestBudget, persistBudgetToDatabase } from "@/lib/budget-service";
 import { env } from "@/lib/env";
-import { completePaymentSetupFromSession, upsertSavedPaymentMethod } from "@/lib/payment-service";
+import { completePaymentSetupFromSession, reconcileGiftPayment, reconcileGiftRefund } from "@/lib/payment-service";
+import { ownsStripeMetadata, retrieveGiftPaymentIntent } from "@/lib/stripe";
+import { withDatabaseState } from "@/lib/database-state";
 import { getState } from "@/lib/mock-store";
+import { nowIso } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
 export async function POST(request: Request) {
-  const body = await request.text();
+  if (!env.STRIPE_WEBHOOK_SECRET) return NextResponse.json({ error: "Webhook unavailable" }, { status: 503 });
   let event: Stripe.Event;
-
-  if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) {
-    const signature = request.headers.get("stripe-signature");
-    if (!signature) {
-      return NextResponse.json({ error: "Missing Stripe signature" }, { status: 400 });
-    }
-
-    try {
-      const stripe = new Stripe(env.STRIPE_SECRET_KEY);
-      event = stripe.webhooks.constructEvent(body, signature, env.STRIPE_WEBHOOK_SECRET);
-    } catch {
-      return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 400 });
-    }
-  } else {
-    event = JSON.parse(body) as Stripe.Event;
-  }
-
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    const userId = session.metadata?.blinkbox_user_id;
-    if (session.mode === "setup" && userId) {
-      await completePaymentSetupFromSession({ userId, sessionId: session.id });
-      await persistUserBudget(userId);
-    }
-  }
-
-  if (event.type === "setup_intent.succeeded") {
-    const setupIntent = event.data.object as Stripe.SetupIntent;
-    const userId = setupIntent.metadata?.blinkbox_user_id;
-    const customerId =
-      typeof setupIntent.customer === "string" ? setupIntent.customer : setupIntent.customer?.id;
-    const paymentMethodId =
-      typeof setupIntent.payment_method === "string"
-        ? setupIntent.payment_method
-        : setupIntent.payment_method?.id;
-
-    if (userId && customerId && paymentMethodId) {
-      upsertSavedPaymentMethod({
-        userId,
-        stripeCustomerId: customerId,
-        stripePaymentMethodId: paymentMethodId,
-        stripeSetupIntentId: setupIntent.id
+  try {
+    event = Stripe.webhooks.constructEvent(await request.text(), request.headers.get("stripe-signature") ?? "", env.STRIPE_WEBHOOK_SECRET);
+  } catch { return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 400 }); }
+  if (event.livemode) return NextResponse.json({ received: true });
+  try {
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object;
+      if (session.mode !== "setup" || !ownsStripeMetadata(session.metadata)) return NextResponse.json({ received: true });
+      await withDatabaseState(async () => {
+        const state = getState();
+        if (state.stripeEvents.some(e => e.id === event.id)) return;
+        const bound = state.checkoutSetupSessions.find(s => s.id === session.id);
+        if (!bound) throw new Error("Setup binding pending");
+        if (bound.status === "created") await completePaymentSetupFromSession({ userId: bound.userId, sessionId: session.id, requestUrl: request.url });
+        state.stripeEvents.push({ id: event.id, type: event.type, createdAt: nowIso() });
       });
-      await persistUserBudget(userId);
+    } else if (event.type === "payment_intent.succeeded" || event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled" || event.type === "payment_intent.processing") {
+      const intent = event.data.object;
+      if (!ownsStripeMetadata(intent.metadata)) return NextResponse.json({ received: true });
+      await withDatabaseState(async () => {
+        const state = getState();
+        if (state.stripeEvents.some(e => e.id === event.id)) return;
+        const order = state.orders.find(o => o.id === intent.metadata.order);
+        if (!order) throw new Error("Order binding pending");
+        reconcileGiftPayment(order, await retrieveGiftPaymentIntent(intent.id));
+        state.stripeEvents.push({ id: event.id, type: event.type, createdAt: nowIso() });
+      });
+    } else if (event.type === "refund.created" || event.type === "refund.updated" || event.type === "refund.failed") {
+      const refund = event.data.object;
+      if (!ownsStripeMetadata(refund.metadata)) return NextResponse.json({ received: true });
+      await withDatabaseState(() => {
+        if (getState().stripeEvents.some(e => e.id === event.id)) return;
+        reconcileGiftRefund(refund);
+        getState().stripeEvents.push({ id: event.id, type: event.type, createdAt: nowIso() });
+      });
     }
-  }
-
-  return NextResponse.json({ received: true });
-}
-
-async function persistUserBudget(userId: string) {
-  if (process.env.VITEST === "true") return;
-
-  const budget = getLatestBudget(userId);
-  const user = getState().users.find((candidate) => candidate.id === userId);
-  if (!budget || !user) return;
-
-  const period = getBudgetPeriod(budget);
-  await persistBudgetToDatabase({ user, budget, period });
+    return NextResponse.json({ received: true });
+  } catch { return NextResponse.json({ error: "Reconciliation pending" }, { status: 503 }); }
 }

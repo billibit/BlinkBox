@@ -4,7 +4,10 @@ import { getRemainingBudget } from "../lib/budget-service";
 import { getState, resetStateForTests } from "../lib/mock-store";
 
 describe("payment budget guardrail", () => {
-  beforeEach(() => resetStateForTests());
+  beforeEach(() => {
+    resetStateForTests();
+    getState().paymentMethods.push({ id: "pm_ref_demo", userId: "user_beta_1", stripeCustomerId: "cus_demo_beta", stripePaymentMethodId: "pm_demo_beta", default: true, setupComplete: true });
+  });
 
   it("reserves and captures active-period budget for an approved decision", async () => {
     await approveDecision("decision_1", "admin_1");

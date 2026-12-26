@@ -1,10 +1,11 @@
+import { withPageState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
 import { listSupportRequests } from "@/lib/support-service";
 import { Send } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupportPage() {
+async function SupportPage() {
   const user = await getCurrentUser();
   if (!user) return null;
   const requests = listSupportRequests().filter((request) => request.userId === user.id);
@@ -48,3 +49,5 @@ export default async function SupportPage() {
     </main>
   );
 }
+
+export default withPageState(SupportPage);

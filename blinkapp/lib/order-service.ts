@@ -1,4 +1,6 @@
+import { enqueueNotification } from "./notification-service";
 import { findCatalogItem } from "./catalog-service";
+import { hasShippingAddress } from "./address-service";
 import { getState } from "./mock-store";
 import { nowIso } from "./utils";
 
@@ -20,11 +22,16 @@ export function fulfillOrder(input: {
   if (order.status !== "manual_fulfillment") {
     throw new Error("Only manually fulfilment-ready orders can be fulfilled");
   }
+  const item = findCatalogItem(order.itemId);
+  if (item?.type === "physical" && !hasShippingAddress(order.userId)) {
+    throw new Error("Physical gifts require a shipping address before fulfilment");
+  }
 
   order.status = "fulfilled";
   order.trackingCode = input.trackingCode;
   order.fulfillmentNotes = input.fulfillmentNotes;
   order.fulfilledAt = nowIso();
+  enqueueNotification({ id: `fulfilled:${order.id}`, userId: order.userId, subject: "Your surprise has been fulfilled", message: `Your BlinkBox test gift is marked fulfilled.${order.trackingCode ? ` Tracking reference: ${order.trackingCode}.` : ""} When you are ready, leave feedback in your gift history.` });
   return order;
 }
 

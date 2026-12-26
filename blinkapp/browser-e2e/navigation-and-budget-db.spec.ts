@@ -101,9 +101,7 @@ test.describe("navigation, page consistency, and budget persistence", () => {
 
     await page.goto("/budget");
     await page.getByLabel("Budget amount").fill("47");
-    await page.getByLabel("Period").selectOption("custom");
-    await page.getByLabel("Interval count").fill("3");
-    await page.getByLabel("Budget status").selectOption("paused");
+    await page.getByLabel("Period").selectOption("monthly");
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/payment\/setup/);
@@ -111,12 +109,12 @@ test.describe("navigation, page consistency, and budget persistence", () => {
     await expect(page.getByLabel("Card number")).toHaveCount(0);
     await page.getByRole("link", { name: "Continue to Stripe Checkout" }).click();
 
-    await expect(page).toHaveURL(/\/budget\?setup=complete$/);
-    await expect(page.getByText("Stripe setup complete")).toBeVisible();
-    await expect(page.getByLabel("Budget amount")).toHaveValue("47");
-    await expect(page.getByLabel("Period")).toHaveValue("custom");
-    await expect(page.getByLabel("Interval count")).toHaveValue("3");
-    await expect(page.getByLabel("Budget status")).toHaveValue("paused");
+    await expect(page).toHaveURL(/\/budget\/complete$/);
+    await expect(page.getByRole("heading", { name: "Your budget is ready." })).toBeVisible();
+    await page.goto("/budget");
+    await page.getByLabel("Status").selectOption("paused");
+    await page.getByRole("button", { name: "Update status" }).click();
+    await expect(page).toHaveURL(/\/budget\?setup=status_updated$/);
 
     const sql = postgres(dbUrl, { max: 1 });
     try {
@@ -134,7 +132,7 @@ test.describe("navigation, page consistency, and budget persistence", () => {
         from payment_budgets b
         join budget_periods p on p.budget_id = b.id
         where b.id = 'budget_1'
-          and p.period_key like '%:custom'
+          and p.period_key like '%:monthly'
         order by p.created_at desc
         limit 1
       `;
@@ -143,8 +141,8 @@ test.describe("navigation, page consistency, and budget persistence", () => {
       expect(budget.id).toBe("budget_1");
       expect(budget.user_id).toBe("user_beta_1");
       expect(Number(budget.budget_amount_cents)).toBe(4700);
-      expect(budget.period_type).toBe("custom");
-      expect(Number(budget.period_interval_count)).toBe(3);
+      expect(budget.period_type).toBe("monthly");
+      expect(Number(budget.period_interval_count)).toBe(1);
       expect(budget.status).toBe("paused");
       expect(Number(budget.used_amount_cents)).toBe(0);
       expect(Number(budget.reserved_amount_cents)).toBe(0);

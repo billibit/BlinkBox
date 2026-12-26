@@ -146,11 +146,14 @@ textarea {
 
 .site-footer {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
   justify-content: center;
   padding: var(--space-5);
 }
 
-.site-footer a {
+.site-footer a,
+.site-footer span {
   color: var(--color-muted);
   font-size: 14px;
   font-weight: 800;
@@ -158,6 +161,104 @@ textarea {
 
 .site-footer a:hover {
   color: var(--color-ink);
+}
+
+.account-dock {
+  bottom: 72px;
+  left: var(--space-4);
+  position: fixed;
+  z-index: 20;
+}
+
+.account-dock summary {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-panel) 78%, transparent);
+  border: 2px solid color-mix(in srgb, var(--color-line) 48%, transparent);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--color-shadow) 60%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 70%, transparent);
+  cursor: pointer;
+  display: inline-flex;
+  height: 38px;
+  justify-content: center;
+  list-style: none;
+  opacity: 0.58;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease,
+    background 140ms ease;
+  width: 38px;
+}
+
+.account-dock summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-dock summary:hover,
+.account-dock[open] summary {
+  background: var(--color-panel);
+  color: var(--color-ink);
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.account-dock nav {
+  background: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  border: 3px solid var(--color-line);
+  border-radius: var(--radius-md);
+  bottom: 48px;
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: var(--space-2);
+  left: 0;
+  min-width: 180px;
+  padding: var(--space-3);
+  position: absolute;
+}
+
+.account-dock nav a {
+  align-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  display: flex;
+  font-size: 14px;
+  font-weight: 900;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-2);
+}
+
+.account-dock nav a:hover {
+  background: var(--color-mint);
+  color: var(--color-ink);
+}
+
+.admin-strip {
+  align-items: center;
+  background: var(--color-line);
+  color: white;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-6);
+}
+
+.admin-strip span,
+.admin-strip a {
+  align-items: center;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 900;
+  gap: 6px;
+  min-height: 30px;
+}
+
+.admin-strip a {
+  color: color-mix(in srgb, white 76%, transparent);
+}
+
+.admin-strip a:hover {
+  color: white;
 }
 
 .hero {

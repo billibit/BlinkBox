@@ -48,8 +48,6 @@ test.describe("BlinkBox user scenarios", () => {
     await expect(page).toHaveURL(/\/budget$/);
     await page.getByLabel("Budget amount").fill("64");
     await page.getByLabel("Period").selectOption("weekly");
-    await page.getByLabel("Interval count").fill("2");
-    await page.getByLabel("Budget status").selectOption("active");
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/payment\/setup/);
@@ -57,12 +55,10 @@ test.describe("BlinkBox user scenarios", () => {
     await expect(page.getByLabel("Card number")).toHaveCount(0);
     await page.getByRole("link", { name: "Continue to Stripe Checkout" }).click();
 
-    await expect(page).toHaveURL(/\/budget\?setup=complete$/);
-    await expect(page.getByText("Stripe setup complete")).toBeVisible();
-    await expect(page.getByLabel("Budget amount")).toHaveValue("64");
-    await expect(page.getByLabel("Period")).toHaveValue("weekly");
-    await expect(page.getByLabel("Interval count")).toHaveValue("2");
-    await expect(page.getByLabel("Budget status")).toHaveValue("active");
+    await expect(page).toHaveURL(/\/budget\/complete$/);
+    await expect(page.getByRole("heading", { name: "Your budget is ready." })).toBeVisible();
+    await expect(page.getByText("$64.00")).toBeVisible();
+    await expect(page.getByText("Weekly")).toBeVisible();
 
     await page.goto("/admin/users");
     await expect(page.getByText("Alex E2E")).toBeVisible();
@@ -95,7 +91,7 @@ test.describe("BlinkBox user scenarios", () => {
       expect(budget.payment_method_id).toBe("pm_ref_1");
       expect(Number(budget.budget_amount_cents)).toBe(6400);
       expect(budget.period_type).toBe("weekly");
-      expect(Number(budget.period_interval_count)).toBe(2);
+      expect(Number(budget.period_interval_count)).toBe(1);
       expect(budget.status).toBe("active");
       expect(Number(budget.used_amount_cents)).toBe(0);
       expect(Number(budget.reserved_amount_cents)).toBe(0);
