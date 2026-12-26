@@ -69,7 +69,7 @@ export async function withDatabaseState<T>(operation: () => T | Promise<T>, writ
             .map(field => tx`${tx(field)} = excluded.${tx(field)}`)
             .reduce((left, right) => tx`${left}, ${right}`);
           await tx`insert into ${tx(tables[key])} (${tx(fields)}) select ${tx(fields)}
-            from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::jsonb)
+            from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::text::jsonb)
             on conflict (id) do update set ${updates}`;
         }
       }
