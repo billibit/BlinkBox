@@ -18,5 +18,10 @@ try {
       await tx`insert into schema_migrations (name) values (${name})`;
     }
   });
+  if (process.env.VERCEL_ENV === 'preview') {
+    const [store] = await sql`update blinkbox_staging.storefront_settings set is_open=false, updated_at=now() where id='storefront' returning is_open`;
+    if (store?.is_open !== false) throw new Error('Staging storefront is not closed');
+    console.log('Verified staging storefront Closed');
+  }
   console.log('Staging schema migrations applied');
 } finally { await sql.end(); }

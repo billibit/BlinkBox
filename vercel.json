@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter blinkapp build",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = preview ] && [ \"$VERCEL_GIT_COMMIT_REF\" = staging-blinkbox-20261226 ]; then node blinkapp/scripts/migrate.mjs || exit 1; fi; pnpm --filter blinkapp build",
   "devCommand": "pnpm --filter blinkapp dev",
   "outputDirectory": "blinkapp/.next"
 }
