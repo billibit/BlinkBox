@@ -39,3 +39,27 @@ it("an admin hold blocks new decisions and approvals without changing customer c
   expect(state.budgetReservations).toHaveLength(0);
   expect(state.ledger).toHaveLength(0);
 });
+
+it("renders a review card after the page database scope has ended", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { DecisionCard } = await import("../components/decision/DecisionCard");
+  const store = await import("../lib/mock-store");
+  const { vi } = await import("vitest");
+  resetStateForTests();
+  const decision = getState().decisions[0];
+  const item = getState().catalog[0];
+  const access = vi.spyOn(store, "getState").mockImplementation(() => {
+    throw new Error("Database request scope required");
+  });
+  try {
+    const html = renderToStaticMarkup(createElement(DecisionCard, {
+      decision, item, recipient: "Preview QA", budgetStatus: "active", remainingCents: 1500
+    }));
+    expect(html).toContain("Preview QA");
+    expect(html).toContain("$15.00 available");
+    expect(access).not.toHaveBeenCalled();
+  } finally {
+    access.mockRestore();
+  }
+});

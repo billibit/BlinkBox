@@ -1,3 +1,5 @@
+import { getLatestBudget, getRemainingBudget } from "@/lib/budget-service";
+import { getState } from "@/lib/mock-store";
 import { getAdminUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { findCatalogItem } from "@/lib/catalog-service";
@@ -38,7 +40,16 @@ async function AdminDecisionsPage({
       ) : null}
       <div className="grid section-band">
         {decisions.length ? (
-          decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} item={findCatalogItem(decision.itemId)} />)
+          decisions.map((decision) => (
+            <DecisionCard
+              key={decision.id}
+              decision={decision}
+              item={findCatalogItem(decision.itemId)}
+              recipient={getState().users.find(user => user.id === decision.userId)?.name ?? decision.userId}
+              budgetStatus={getLatestBudget(decision.userId)?.status ?? "No budget"}
+              remainingCents={getRemainingBudget(decision.userId)}
+            />
+          ))
         ) : (
           <section className="card sky">
             <h3>No decisions yet.</h3>
