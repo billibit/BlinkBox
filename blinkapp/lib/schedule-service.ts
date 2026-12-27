@@ -1,3 +1,4 @@
+import { model, shortlist, type PickResult } from "./recommendation";
 import type { User } from "./types";
 import { allowsGift, giftScore } from "./preferences";
 import { requireOpenStorefront } from "./storefront-service";
@@ -36,52 +37,68 @@ export function listDueSchedules(asOf = new Date()) {
   );
 }
 
-export function runDueSchedules(asOf = new Date()) {
+function eligible(schedule: ReturnType<typeof listDueSchedules>[number], asOf: Date) {
+  const state = getState();
+  const user = state.users.find((candidate) => candidate.id === schedule.userId);
+  const budget = getActiveBudget(schedule.userId);
+  const hasPending = state.decisions.some(
+    (decision) =>
+      decision.userId === schedule.userId && (decision.status === "pending_admin_review" || decision.status === "approved")
+  );
+
+  if (!user || !budget || hasPending || (usesDatabase() && !getDefaultPaymentMethod(user.id))) {
+    return { budget };
+  }
+
+  if (!withinGiftFrequency(user, asOf)) {
+    return { budget, limited: true };
+  }
+  const dislikedItems = new Set(state.feedback.filter(feedback => !feedback.liked || feedback.rating <= 2).map(feedback => state.orders.find(order => order.id === feedback.orderId && order.userId === user.id)?.itemId).filter(Boolean));
+  const items = state.catalog.filter(
+    (candidate) =>
+      candidate.active && allowsGift(user, candidate) &&
+      !dislikedItems.has(candidate.id) &&
+      candidate.stock > 0 &&
+      (candidate.type === "digital" || !usesDatabase() || !!getShippingAddress(schedule.userId)) &&
+      candidate.priceCents <= getRemainingBudget(schedule.userId)
+  ).sort((a,b) => giftScore(user, b) - giftScore(user, a) || a.priceCents - b.priceCents || a.id.localeCompare(b.id));
+
+  return { user, budget, items };
+}
+
+export function duePlans(asOf: Date) {
+  requireOpenStorefront();
+  return listDueSchedules(asOf).flatMap(schedule => {
+    const { user, items } = eligible(schedule, asOf);
+    return user && items?.length ? [{ key: schedule.id + "/" + schedule.nextRunAt, options: shortlist(user, items) }] : [];
+  }).slice(0, 5);
+}
+
+export function runDueSchedules(asOf = new Date(), picks?: Map<string, PickResult>) {
   requireOpenStorefront();
   const state = getState();
   const created = [];
 
   for (const schedule of listDueSchedules(asOf)) {
-    const user = state.users.find((candidate) => candidate.id === schedule.userId);
-    const budget = getActiveBudget(schedule.userId);
-    const hasPending = state.decisions.some(
-      (decision) =>
-        decision.userId === schedule.userId && (decision.status === "pending_admin_review" || decision.status === "approved")
-    );
-
-    if (!user || !budget || hasPending || (usesDatabase() && !getDefaultPaymentMethod(user.id))) {
-      schedule.nextRunAt = nextDecisionDate(asOf, budget);
+    const { user, budget, items, limited } = eligible(schedule, asOf);
+    if (!user || !items?.length) {
+      schedule.nextRunAt = limited ? addDays(asOf, 1).toISOString() : nextDecisionDate(asOf, budget);
       continue;
     }
-
-    if (!withinGiftFrequency(user, asOf)) {
-      schedule.nextRunAt = addDays(asOf, 1).toISOString();
-      continue;
-    }
-    const dislikedItems = new Set(state.feedback.filter(feedback => !feedback.liked || feedback.rating <= 2).map(feedback => state.orders.find(order => order.id === feedback.orderId && order.userId === user.id)?.itemId).filter(Boolean));
-    const item = state.catalog.filter(
-      (candidate) =>
-        candidate.active && allowsGift(user, candidate) &&
-        !dislikedItems.has(candidate.id) &&
-        candidate.stock > 0 &&
-        (candidate.type === "digital" || !usesDatabase() || !!getShippingAddress(schedule.userId)) &&
-        candidate.priceCents <= getRemainingBudget(schedule.userId)
-    ).sort((a,b) => giftScore(user, b) - giftScore(user, a) || a.priceCents - b.priceCents)[0];
-
-    if (!item) {
-      schedule.nextRunAt = nextDecisionDate(asOf, budget);
-      continue;
-    }
+    const pick = picks?.get(schedule.id + "/" + schedule.nextRunAt);
+    if (picks && (!pick || pick.snapshot !== JSON.stringify(shortlist(user, items)))) continue;
+    const item = pick ? items.find(candidate => candidate.id === pick.id) : items[0];
+    if (!item) continue;
 
     const decision = {
       id: makeId("decision"),
       userId: schedule.userId,
       itemId: item.id,
       status: "pending_admin_review" as const,
-      reasoningText: giftScore(user, item)
+      reasoningText: pick ? pick.reason : giftScore(user, item)
         ? `${item.name} matches a stated preference or the ${user.personality ?? "cozy"} companion style.`
         : `${item.name} is an available ${item.type} gift within the configured limits.`,
-      contextState: `Due ${schedule.nextRunAt}. Selected ${item.category} at ${currency(item.priceCents)} with ${currency(getRemainingBudget(user.id))} remaining.`,
+      contextState: `${pick ? model : "Rules"}. Due ${schedule.nextRunAt}. Selected ${item.category} at ${currency(item.priceCents)} with ${currency(getRemainingBudget(user.id))} remaining.`,
       riskFlags: [],
       createdAt: nowIso()
     };

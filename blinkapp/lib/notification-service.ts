@@ -1,3 +1,4 @@
+import { withDatabaseState } from "./database-state";
 import { Resend } from "resend";
 import { env } from "./env";
 import { getState } from "./mock-store";
@@ -9,23 +10,31 @@ export function enqueueNotification(input: { id: string; userId: string; subject
   getState().notifications.push({ ...input, status: "pending", createdAt: nowIso() });
 }
 
-// Staging operator explicitly flushes the durable outbox. Never send test messages
-// to an unverified address or use the production-domain link in a staging email.
-export async function flushNotifications() {
+export async function flushNotifications(ids?: string[]) {
   if (!usesDatabase() || !env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || process.env.VERCEL_ENV === "production") throw new Error("Staging email not configured");
   const resend = new Resend(env.RESEND_API_KEY);
-  let sent = 0;
-  for (const note of getState().notifications.filter(n => n.status === "pending").slice(0, 10)) {
-    const user = getState().users.find(u => u.id === note.userId && u.status === "verified" && u.email);
-    if (!user?.email) continue;
-    if (Date.now() - new Date(note.createdAt).getTime() > 23 * 60 * 60 * 1000) continue;
+  const pending = await withDatabaseState(() => getState().notifications.flatMap(note => {
+    if (note.status !== "pending" || (ids && !ids.includes(note.id))) return [];
+    if (Date.now() - Date.parse(note.createdAt) > 23 * 60 * 60 * 1000) return [];
+    const user = getState().users.find(u => u.id === note.userId && u.status === "verified");
+    return user?.email ? [{ note, to: user.email }] : [];
+  }).slice(0, 10), false);
+  const sent = new Set<string>();
+  for (const { note, to } of pending) {
     try {
-      const result = await resend.emails.send({ from: env.RESEND_FROM_EMAIL, to: user.email, subject: `[BlinkBox Staging] ${note.subject}`, text: note.message }, { idempotencyKey: `blinkbox-preview/${note.id}` });
-      if (result.error) continue;
+      const options = { idempotencyKey: `blinkbox-preview/${note.id}`, signal: AbortSignal.timeout(6000) };
+      const result = await resend.emails.send({
+        from: env.RESEND_FROM_EMAIL, to, subject: `[BlinkBox Staging] ${note.subject}`, text: note.message
+      }, options);
+      if (result.data?.id) sent.add(note.id);
+    } catch { /* Keep pending for retry using the same key. */ }
+  }
+  if (sent.size) await withDatabaseState(() => {
+    for (const note of getState().notifications) {
+      if (!sent.has(note.id) || note.status !== "pending") continue;
       note.status = "sent";
       note.sentAt = nowIso();
-      sent += 1;
-    } catch { /* Keep pending for operator retry using the same key. */ }
-  }
-  return sent;
+    }
+  });
+  return sent.size;
 }

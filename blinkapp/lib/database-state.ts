@@ -39,7 +39,8 @@ export async function withDatabaseState<T>(operation: () => T | Promise<T>, writ
   if (!usesDatabase() || stateContext.getStore()) return operation();
   // Production is intentionally disabled until staging is approved.
   if (process.env.VERCEL_ENV === "production") throw new Error("Production launch is disabled");
-  return database().begin(async tx => {
+  const outgoing: string[] = [];
+  const result = await (database().begin(async tx => {
     if (!write) await tx`set transaction isolation level repeatable read`;
     await tx`set local search_path to blinkbox_staging, pg_catalog`;
     // Serialize MVP mutations, including storefront state and budget reservations.
@@ -61,6 +62,7 @@ export async function withDatabaseState<T>(operation: () => T | Promise<T>, writ
         for (const row of data[key] as unknown as Row[]) {
           const old = oldRows.get(row.id);
           if (JSON.stringify(old) === JSON.stringify(row)) continue;
+          if (key === "notifications" && !old) outgoing.push(row.id);
           const record = encode(row, old);
           const fields = Object.keys(record);
           // JSON populate uses PostgreSQL's native column types and handles nullable columns.
@@ -78,7 +80,17 @@ export async function withDatabaseState<T>(operation: () => T | Promise<T>, writ
       }
     }
     return result;
-  }) as Promise<T>;
+  }) as Promise<T>);
+  // Never send on rollback or hold the transaction lock during provider I/O.
+  if (outgoing.length && process.env.VERCEL_ENV === "preview" && env.RESEND_API_KEY && env.RESEND_FROM_EMAIL) {
+    try {
+      const { flushNotifications } = await import("./notification-service");
+      await flushNotifications(outgoing);
+    } catch {
+      console.warn("[BlinkBox] Notification pending for retry");
+    }
+  }
+  return result;
 }
 
 export function withRouteState<A extends unknown[], T>(handler: (...args: A) => Promise<T>) {
