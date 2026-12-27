@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    setupFiles: ["./e2e/test-setup.ts"],
     include: ["e2e/**/*.spec.ts"]
   },
   resolve: {

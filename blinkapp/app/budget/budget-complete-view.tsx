@@ -1,19 +1,29 @@
 import { currency } from "@/lib/utils";
-import type { BudgetPeriod, PaymentBudget, PaymentMethod } from "@/lib/types";
-import { ArrowRight, CircleCheckBig, Gift, ShieldCheck, WalletCards } from "lucide-react";
+import type { Address, BudgetPeriod, PaymentBudget, PaymentMethod } from "@/lib/types";
+import { CircleCheckBig, Gift, MapPin, ShieldCheck, WalletCards } from "lucide-react";
 
 type BudgetCompleteViewProps = {
   budget: PaymentBudget | null;
   period: BudgetPeriod | null;
   paymentMethod: PaymentMethod | null;
   remainingBudget: number;
+  shippingAddress: Address | null;
 };
+
+function periodLabel(budget: PaymentBudget) {
+  if (budget.periodIntervalCount === 1) {
+    return budget.periodType === "weekly" ? "Weekly" : "Monthly";
+  }
+
+  return `Every ${budget.periodIntervalCount} ${budget.periodType} periods`;
+}
 
 export function BudgetCompleteView({
   budget,
   period,
   paymentMethod,
-  remainingBudget
+  remainingBudget,
+  shippingAddress
 }: BudgetCompleteViewProps) {
   return (
     <main className="page budget-complete-page">
@@ -31,12 +41,18 @@ export function BudgetCompleteView({
         <div className="actions success-actions">
           <a className="button" href="/gifts">
             <Gift size={18} strokeWidth={3} />
-            View gift flow
+            View gift history
           </a>
           <a className="button secondary" href="/budget">
             <WalletCards size={18} strokeWidth={3} />
             Manage budget
           </a>
+          {!shippingAddress ? (
+            <a className="button secondary" href="/profile?shipping=required">
+              <MapPin size={18} strokeWidth={3} />
+              Add shipping
+            </a>
+          ) : null}
         </div>
       </section>
 
@@ -52,11 +68,7 @@ export function BudgetCompleteView({
             </div>
             <div>
               <span>Period</span>
-              <strong>
-                {budget
-                  ? `${budget.periodIntervalCount} ${budget.periodType}`
-                  : "No active budget"}
-              </strong>
+              <strong>{budget ? periodLabel(budget) : "No active budget"}</strong>
             </div>
             <div>
               <span>Status</span>
@@ -66,12 +78,26 @@ export function BudgetCompleteView({
               <span>Available now</span>
               <strong>{currency(remainingBudget)}</strong>
             </div>
+            <div>
+              <span>Shipping</span>
+              <strong>{shippingAddress ? "Ready" : "Needed"}</strong>
+            </div>
           </div>
           {period ? (
             <p className="muted">
               Current budget window ends {new Date(period.periodEnd).toLocaleDateString()}.
             </p>
           ) : null}
+          {shippingAddress ? (
+            <p className="muted">
+              Shipping to {shippingAddress.recipientName}, {shippingAddress.city},{" "}
+              {shippingAddress.state}.
+            </p>
+          ) : (
+            <p className="muted">
+              Add shipping before BlinkBox can fulfil a physical gift.
+            </p>
+          )}
         </section>
 
         <section className="card sky stack">
@@ -96,10 +122,6 @@ export function BudgetCompleteView({
             Agent recommendations can start the review flow, but they cannot approve, charge, or
             fulfil gifts.
           </p>
-          <a className="button secondary" href="/admin/decisions">
-            Review admin queue
-            <ArrowRight size={18} strokeWidth={3} />
-          </a>
         </section>
       </section>
     </main>

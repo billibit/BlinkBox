@@ -1,3 +1,4 @@
+import { withPageState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
 import { getCurrentBudgetPeriod, getLatestBudget } from "@/lib/budget-service";
 import { getDefaultPaymentMethod } from "@/lib/payment-method-service";
@@ -6,7 +7,7 @@ import { CreditCard, LockKeyhole } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function PaymentSetupPage({
+async function PaymentSetupPage({
   searchParams
 }: {
   searchParams: Promise<{ checkout_session?: string }>;
@@ -85,3 +86,5 @@ export default async function PaymentSetupPage({
     </main>
   );
 }
+
+export default withPageState(PaymentSetupPage);

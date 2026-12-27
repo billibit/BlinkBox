@@ -1,9 +1,13 @@
+import { getAdminUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { withPageState } from "@/lib/database-state";
 import { listSupportRequests } from "@/lib/support-service";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminSupportPage() {
+async function AdminSupportPage() {
+  if (!await getAdminUser()) redirect("/login?next=/admin");
   const requests = listSupportRequests();
 
   return (
@@ -18,6 +22,7 @@ export default function AdminSupportPage() {
                 <StatusBadge status={request.status} />
               </div>
               <p>{request.message}</p>
+              {request.orderId && <p>Order {request.orderId}</p>}
               {request.resolution ? <p className="muted">{request.resolution}</p> : null}
               {request.status === "open" ? (
                 <form className="stack" action={`/api/support/${request.id}/reply`} method="post">
@@ -37,3 +42,5 @@ export default function AdminSupportPage() {
     </main>
   );
 }
+
+export default withPageState(AdminSupportPage);

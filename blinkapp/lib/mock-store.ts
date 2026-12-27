@@ -1,15 +1,24 @@
+import { stateContext, usesDatabase } from "./state-context";
 import type { AppState } from "./types";
 
 const now = new Date("2026-06-07T12:00:00.000Z").toISOString();
 
 const initialState: AppState = {
+  storefrontOpen: true,
+  notifications: [],
+  stripeEvents: [],
   users: [
     {
       id: "user_beta_1",
       email: "alex@example.com",
       name: "Alex Chen",
       role: "user",
+      isAdmin: false,
+      status: "verified",
       timezone: "America/Los_Angeles",
+      aboutYourself: "Cozy surprises, tea, low-key games, and small desk upgrades.",
+      emailVerifiedAt: now,
+      lastLoginAt: now,
       createdAt: now
     },
     {
@@ -17,7 +26,11 @@ const initialState: AppState = {
       email: "operator@blinkbox.test",
       name: "BlinkBox Operator",
       role: "admin",
+      isAdmin: true,
+      status: "verified",
       timezone: "America/Los_Angeles",
+      emailVerifiedAt: now,
+      lastLoginAt: now,
       createdAt: now
     }
   ],
@@ -33,11 +46,35 @@ const initialState: AppState = {
       country: "US"
     }
   ],
+  emailLoginTokens: [],
+  termsAcceptances: [
+    {
+      id: "terms_general_1",
+      userId: "user_beta_1",
+      termsType: "general",
+      version: "blinkbox-general-terms-v1",
+      textHash: "demo-general-terms-hash-v1",
+      acceptedAt: now,
+      ipAddress: "127.0.0.1",
+      userAgent: "blinkbox-local"
+    },
+    {
+      id: "terms_budget_1",
+      userId: "user_beta_1",
+      termsType: "budget_payment",
+      version: "blinkbox-budget-payment-v1",
+      textHash: "demo-consent-hash-blinkbox-budget-payment-v1",
+      acceptedAt: now,
+      ipAddress: "127.0.0.1",
+      userAgent: "blinkbox-local",
+      subjectId: "budget_1"
+    }
+  ],
   budgets: [
     {
       id: "budget_1",
       userId: "user_beta_1",
-      paymentMethodId: "pm_ref_1",
+      paymentMethodId: undefined,
       budgetAmountCents: 3500,
       currency: "usd",
       periodType: "monthly",
@@ -67,17 +104,7 @@ const initialState: AppState = {
   ],
   budgetReservations: [],
   checkoutSetupSessions: [],
-  paymentMethods: [
-    {
-      id: "pm_ref_1",
-      userId: "user_beta_1",
-      stripeCustomerId: "cus_demo_alex",
-      stripePaymentMethodId: "pm_demo_saved_card",
-      stripeSetupIntentId: "seti_demo_alex",
-      default: true,
-      setupComplete: true
-    }
-  ],
+  paymentMethods: [],
   schedules: [
     {
       id: "sched_1",
@@ -149,8 +176,25 @@ declare global {
 }
 
 export function getState(): AppState {
+  const scoped = stateContext.getStore();
+  if (scoped) return scoped;
+  if (usesDatabase()) throw new Error("Database request scope required");
   if (!globalThis.blinkboxState) {
     globalThis.blinkboxState = structuredClone(initialState);
+  }
+  globalThis.blinkboxState.emailLoginTokens ??= [];
+  globalThis.blinkboxState.termsAcceptances ??= [];
+  if (
+    globalThis.blinkboxState.users.some((user) => user.id === "user_beta_1") &&
+    !globalThis.blinkboxState.termsAcceptances.some(
+      (acceptance) => acceptance.userId === "user_beta_1"
+    )
+  ) {
+    globalThis.blinkboxState.termsAcceptances.push(...structuredClone(initialState.termsAcceptances));
+  }
+  for (const user of globalThis.blinkboxState.users) {
+    user.status ??= user.email ? "verified" : "anonymous";
+    user.isAdmin ??= user.role === "admin";
   }
 
   return globalThis.blinkboxState;

@@ -1,12 +1,15 @@
-import { findCatalogItem } from "@/lib/catalog-service";
-import type { Decision } from "@/lib/types";
+import type { Decision, GiftItem } from "@/lib/types";
 import { currency } from "@/lib/utils";
 import { StatusBadge } from "../ui/StatusBadge";
 import { BadgeDollarSign, ThumbsDown, WandSparkles } from "lucide-react";
 
-export function DecisionCard({ decision }: { decision: Decision }) {
-  const item = findCatalogItem(decision.itemId);
-
+export function DecisionCard({ decision, item, recipient, budgetStatus, remainingCents }: {
+  decision: Decision;
+  item: GiftItem | null;
+  recipient: string;
+  budgetStatus: string;
+  remainingCents: number;
+}) {
   return (
     <section className="card soft">
       <div className="actions" style={{ justifyContent: "space-between", marginTop: 0 }}>
@@ -15,6 +18,8 @@ export function DecisionCard({ decision }: { decision: Decision }) {
         </h3>
         <StatusBadge status={decision.status} />
       </div>
+      <p>{recipient} · {budgetStatus} · {currency(remainingCents)} available</p>
+      {decision.riskFlags.length > 0 && <p role="alert">{decision.riskFlags.join(", ")}</p>}
       <p className="muted">{decision.contextState}</p>
       <p>{decision.reasoningText}</p>
       {item ? (

@@ -10,15 +10,19 @@ const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_ACCOUNT_ID: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().optional()
 });
 
+export const isProduction = process.env.VERCEL_ENV === "production";
+export const isDeployment = isProduction || process.env.VERCEL_ENV === "preview";
+
 const rawEnv = {
   ...process.env,
-  POSTGRES_URL: process.env.POSTGRES_URL ?? process.env.BLINKBOX_POSTGRES_URL,
+  POSTGRES_URL: process.env.POSTGRES_URL ?? (isProduction ? undefined : process.env.BLINKBOX_POSTGRES_URL),
   POSTGRES_URL_NON_POOLING:
     process.env.POSTGRES_URL_NON_POOLING ?? process.env.BLINKBOX_POSTGRES_URL_NON_POOLING,
   POSTGRES_PRISMA_URL:

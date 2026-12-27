@@ -1,3 +1,4 @@
+import { stateContext } from "./state-context";
 import { getState } from "./mock-store";
 import postgres from "postgres";
 import { env } from "./env";
@@ -73,6 +74,9 @@ export function upsertBudget(input: {
   status: "active" | "paused";
   ipAddress?: string;
   userAgent?: string;
+  consentVersion?: string;
+  consentTextHash?: string;
+  acceptedAt?: string;
 }) {
   const state = getState();
   const existing = getLatestBudget(input.userId);
@@ -89,9 +93,9 @@ export function upsertBudget(input: {
     periodAnchorAt,
     periodTimezone,
     status: input.status,
-    consentVersion: DEFAULT_CONSENT_VERSION,
-    consentTextHash: DEFAULT_CONSENT_HASH,
-    acceptedAt: now,
+    consentVersion: input.consentVersion ?? DEFAULT_CONSENT_VERSION,
+    consentTextHash: input.consentTextHash ?? DEFAULT_CONSENT_HASH,
+    acceptedAt: input.acceptedAt ?? now,
     ipAddress: input.ipAddress ?? "127.0.0.1",
     userAgent: input.userAgent ?? "blinkbox-local"
   };
@@ -116,15 +120,22 @@ export function upsertBudget(input: {
 export async function persistBudgetToDatabase(input: {
   user: {
     id: string;
-    email: string;
+    email?: string | null;
     name: string;
     role: "user" | "admin";
+    isAdmin?: boolean;
+    status?: "anonymous" | "email_pending" | "verified";
     timezone: string;
+    aboutYourself?: string;
+    pendingEmail?: string;
+    emailVerifiedAt?: string;
+    lastLoginAt?: string;
     createdAt: string;
   };
   budget: PaymentBudget;
   period: BudgetPeriod;
 }) {
+  if (stateContext.getStore() || process.env.BLINKBOX_USE_DEMO_STRIPE_CHECKOUT === "1" || process.env.VITEST === "true") return;
   const databaseUrl = env.POSTGRES_URL ?? process.env.BLINKBOX_POSTGRES_URL;
   if (!databaseUrl) {
     throw new Error("POSTGRES_URL or BLINKBOX_POSTGRES_URL is required to persist budgets");
@@ -134,23 +145,49 @@ export async function persistBudgetToDatabase(input: {
   const paymentMethod = input.budget.paymentMethodId
     ? getState().paymentMethods.find((method) => method.id === input.budget.paymentMethodId)
     : null;
+  const shippingAddress = getState().addresses.find((address) => address.userId === input.user.id);
 
   try {
     await sql.begin(async (tx) => {
       await tx`
-        insert into users (id, email, name, role, timezone, created_at)
+        insert into users (
+          id,
+          email,
+          name,
+          role,
+          is_admin,
+          status,
+          pending_email,
+          timezone,
+          about_yourself,
+          email_verified_at,
+          last_login_at,
+          created_at
+        )
         values (
           ${input.user.id},
-          ${input.user.email},
+          ${input.user.email ?? null},
           ${input.user.name},
           ${input.user.role},
+          ${input.user.isAdmin ?? false},
+          ${input.user.status ?? "anonymous"},
+          ${input.user.pendingEmail ?? null},
           ${input.user.timezone},
+          ${input.user.aboutYourself ?? null},
+          ${input.user.emailVerifiedAt ? new Date(input.user.emailVerifiedAt) : null},
+          ${input.user.lastLoginAt ? new Date(input.user.lastLoginAt) : null},
           ${new Date(input.user.createdAt)}
         )
         on conflict (id) do update set
           email = excluded.email,
           name = excluded.name,
           role = excluded.role,
+          is_admin = excluded.is_admin,
+          status = excluded.status,
+          pending_email = excluded.pending_email,
+          about_yourself = excluded.about_yourself,
+          email_verified_at = excluded.email_verified_at,
+          last_login_at = excluded.last_login_at,
           timezone = excluded.timezone
       `;
 
@@ -183,6 +220,41 @@ export async function persistBudgetToDatabase(input: {
             stripe_mandate_id = excluded.stripe_mandate_id,
             is_default = excluded.is_default,
             setup_complete = excluded.setup_complete
+        `;
+      }
+
+      if (shippingAddress) {
+        await tx`
+          insert into addresses (
+            id,
+            user_id,
+            recipient_name,
+            line1,
+            line2,
+            city,
+            state,
+            zip,
+            country
+          )
+          values (
+            ${shippingAddress.id},
+            ${shippingAddress.userId},
+            ${shippingAddress.recipientName},
+            ${shippingAddress.line1},
+            ${shippingAddress.line2 ?? null},
+            ${shippingAddress.city},
+            ${shippingAddress.state},
+            ${shippingAddress.zip},
+            ${shippingAddress.country}
+          )
+          on conflict (id) do update set
+            recipient_name = excluded.recipient_name,
+            line1 = excluded.line1,
+            line2 = excluded.line2,
+            city = excluded.city,
+            state = excluded.state,
+            zip = excluded.zip,
+            country = excluded.country
         `;
       }
 

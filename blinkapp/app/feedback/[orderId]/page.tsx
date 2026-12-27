@@ -1,11 +1,25 @@
+import { withPageState } from "@/lib/database-state";
+import { getCurrentUser } from "@/lib/auth";
 import { getOrderView } from "@/lib/order-service";
 import { MessageCircleHeart } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function FeedbackPage({ params }: { params: Promise<{ orderId: string }> }) {
+async function FeedbackPage({ params }: { params: Promise<{ orderId: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return null;
   const { orderId } = await params;
   const order = getOrderView(orderId);
+  if (!order || order.userId !== user.id || order.status !== "fulfilled") {
+    return (
+      <main className="page">
+        <h1>Gift feedback</h1>
+        <section className="card soft">
+          <p className="muted">This gift is not available for feedback.</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="page">
@@ -42,3 +56,5 @@ export default async function FeedbackPage({ params }: { params: Promise<{ order
     </main>
   );
 }
+
+export default withPageState(FeedbackPage);
