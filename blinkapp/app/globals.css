@@ -233,32 +233,124 @@ textarea {
   color: var(--color-ink);
 }
 
-.admin-strip {
-  align-items: center;
+.admin-layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+
+.admin-layout > .page {
+  min-width: 0;
+}
+
+.admin-sidebar,
+.admin-drawer {
+  color: white;
   background: var(--color-line);
-  color: white;
+}
+
+.admin-sidebar nav {
+  position: sticky;
+  top: 71px;
+  max-height: calc(100dvh - 71px);
+  overflow-y: auto;
+}
+
+.admin-layout nav {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+}
+
+.admin-layout nav a,
+.admin-nav-title {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-6);
-}
-
-.admin-strip span,
-.admin-strip a {
   align-items: center;
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: 900;
-  gap: 6px;
-  min-height: 30px;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  min-height: 46px;
+  font-weight: 750;
 }
 
-.admin-strip a {
-  color: color-mix(in srgb, white 76%, transparent);
+.admin-nav-title {
+  color: var(--color-sky);
+  font-size: 12px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #ffffff38;
+  margin-bottom: var(--space-2);
 }
 
-.admin-strip a:hover {
+.admin-layout nav a {
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+}
+
+.admin-layout nav a:hover {
+  background: #ffffff18;
+}
+
+.admin-layout nav a[aria-current="page"] {
+  background: var(--color-sun);
+  color: var(--color-ink);
+}
+
+.admin-layout .admin-menu-toggle {
+  display: none;
+}
+
+.admin-drawer {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: min(288px, 90vw);
+  height: 100dvh;
+  max-height: none;
+}
+
+.admin-drawer::backdrop {
+  background: rgb(31 39 66 / 50%);
+}
+
+.admin-drawer .admin-close {
+  margin-left: auto;
+  width: 40px;
+  background: transparent;
   color: white;
+  border: 0;
+  box-shadow: none;
+  padding: 6px;
+  min-height: 40px;
+  min-width: 40px;
+}
+
+@media (max-width: 760px) {
+  .admin-layout {
+    display: block;
+  }
+
+  .admin-sidebar {
+    display: none;
+  }
+
+  .shell:has(.admin-layout) .topbar {
+    padding-left: 68px;
+  }
+
+  .admin-layout .admin-menu-toggle {
+    display: inline-flex;
+    position: fixed;
+    top: 9px;
+    left: 10px;
+    z-index: 11;
+    width: 42px;
+    min-height: 42px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-panel);
+    color: var(--color-ink);
+    box-shadow: none;
+  }
 }
 
 .hero {
