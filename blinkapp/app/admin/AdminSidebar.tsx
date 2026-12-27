@@ -12,7 +12,7 @@ const sections = [
   { href: "/admin/catalog", label: "Catalog", icon: ShoppingBag },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/support", label: "Support", icon: LifeBuoy }
-];
+] as const;
 
 export function AdminSidebar() {
   const pathname = usePathname();
