@@ -1,4 +1,6 @@
 import postgres from "postgres";
+import { cache } from "react";
+import { getState } from "./mock-store";
 import { env, isProduction, isDeployment } from "./env";
 import { stateContext, usesDatabase } from "./state-context";
 import type { AppState } from "./types";
@@ -34,51 +36,87 @@ function database() {
   return pool ??= postgres(env.POSTGRES_URL, { max: 2, prepare: false, connect_timeout: 10 });
 }
 
+function checkRole(role: string) {
+  if (isProduction && role !== "blinkbox_runtime") throw new Error("Incorrect production database identity");
+}
+
+// The public landing page only needs the current emergency switch.
+export async function readStorefrontOpen() {
+  if (!usesDatabase() || stateContext.getStore()) return getState().storefrontOpen;
+  const sql = database();
+  const [row] = await sql<{ role: string; open: boolean | null }[]>`
+    select current_user as role,
+      (select is_open from ${sql(schema)}.storefront_settings where id = 'storefront') as open
+  `;
+  checkRole(row.role);
+  return row.open === true;
+}
+
+type Snapshot = Record<Collection, Row[] | null> & {
+  role: string;
+  settings: { is_open: boolean; updated_by: string | null } | null;
+};
+
+// A single statement gives every collection the same PostgreSQL snapshot.
+// Fully qualified names also work through the transaction pool without session state.
+async function readSnapshot(sql: postgres.ISql): Promise<AppState> {
+  const columns = keys.map(key => sql`
+    (select json_agg(t) from ${sql(schema)}.${sql(tables[key])} as t) as ${sql(key)}
+  `).reduce((left, right) => sql`${left}, ${right}`);
+  const [row] = await sql<Snapshot[]>`
+    select current_user as role,
+      (select row_to_json(s) from ${sql(schema)}.storefront_settings s where id = 'storefront') as settings,
+      ${columns}
+  `;
+  checkRole(row.role);
+  const data = {} as AppState;
+  data.storefrontOpen = row.settings?.is_open === true;
+  data.storefrontUpdatedBy = row.settings?.updated_by ?? undefined;
+  for (const key of keys) {
+    (data[key] as unknown as Row[]) = (row[key] ?? []).map(decode);
+  }
+  return data;
+}
+
+// React scopes this to one server render. Never reuse a snapshot across requests or writes.
+const pageSnapshot = cache(() => readSnapshot(database()));
+
 export async function withDatabaseState<T>(operation: () => T | Promise<T>, write = true): Promise<T> {
   if (!usesDatabase() || stateContext.getStore()) return operation();
+  if (!write) return stateContext.run(await readSnapshot(database()), operation);
   const outgoing: string[] = [];
   const result = await (database().begin(async tx => {
-    if (!write) await tx`set transaction isolation level repeatable read`;
     await tx`set local search_path to ${tx(schema)}, pg_catalog`;
     if (isProduction) {
       const [identity] = await tx`select current_user as role, current_schema() as namespace`;
       if (identity.role !== "blinkbox_runtime" || identity.namespace !== schema) throw new Error("Incorrect production database identity");
     }
     // Serialize MVP mutations, including storefront state and budget reservations.
-    if (write) await tx`select pg_advisory_xact_lock(hashtext(${lock}))`;
+    await tx`select pg_advisory_xact_lock(hashtext(${lock}))`;
 
-    const data = {} as AppState;
-    const settings = await tx<{ is_open: boolean; updated_by: string | null }[]>`select is_open, updated_by from storefront_settings where id = 'storefront'`;
-    data.storefrontOpen = settings[0]?.is_open === true;
-    data.storefrontUpdatedBy = settings[0]?.updated_by ?? undefined;
-    for (const key of keys) {
-      const rows = await tx<{ row: Row }[]>`select row_to_json(t) as row from ${tx(tables[key])} t`;
-      (data[key] as unknown as Row[]) = rows.map(({ row }) => decode(row));
-    }
-    const before = write ? structuredClone(data) : undefined;
+    const data = await readSnapshot(tx);
+    const before = structuredClone(data);
     const result = await stateContext.run(data, operation);
-    if (before) {
-      for (const key of keys) {
-        const oldRows = new Map((before[key] as unknown as Row[]).map(row => [row.id, row]));
-        for (const row of data[key] as unknown as Row[]) {
-          const old = oldRows.get(row.id);
-          if (JSON.stringify(old) === JSON.stringify(row)) continue;
-          if (key === "notifications" && !old) outgoing.push(row.id);
-          const record = encode(row, old);
-          const fields = Object.keys(record);
-          // JSON populate uses PostgreSQL's native column types and handles nullable columns.
-          // Build each assignment explicitly. postgres.js treats arrays after UPDATE as indexed objects.
-          const updates = fields.filter(field => field !== "id")
-            .map(field => tx`${tx(field)} = excluded.${tx(field)}`)
-            .reduce((left, right) => tx`${left}, ${right}`);
-          await tx`insert into ${tx(tables[key])} (${tx(fields)}) select ${tx(fields)}
-            from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::text::jsonb)
-            on conflict (id) do update set ${updates}`;
-        }
+    for (const key of keys) {
+      const oldRows = new Map((before[key] as unknown as Row[]).map(row => [row.id, row]));
+      for (const row of data[key] as unknown as Row[]) {
+        const old = oldRows.get(row.id);
+        if (JSON.stringify(old) === JSON.stringify(row)) continue;
+        if (key === "notifications" && !old) outgoing.push(row.id);
+        const record = encode(row, old);
+        const fields = Object.keys(record);
+        // JSON populate uses PostgreSQL's native column types and handles nullable columns.
+        // Build each assignment explicitly. postgres.js treats arrays after UPDATE as indexed objects.
+        const updates = fields.filter(field => field !== "id")
+          .map(field => tx`${tx(field)} = excluded.${tx(field)}`)
+          .reduce((left, right) => tx`${left}, ${right}`);
+        await tx`insert into ${tx(tables[key])} (${tx(fields)}) select ${tx(fields)}
+          from jsonb_populate_record(null::${tx(tables[key])}, ${JSON.stringify(record)}::text::jsonb)
+          on conflict (id) do update set ${updates}`;
       }
-      if (before.storefrontOpen !== data.storefrontOpen) {
-        await tx`update storefront_settings set is_open=${data.storefrontOpen}, updated_by=${data.storefrontUpdatedBy ?? null}, updated_at=now() where id='storefront'`;
-      }
+    }
+    if (before.storefrontOpen !== data.storefrontOpen) {
+      await tx`update storefront_settings set is_open=${data.storefrontOpen}, updated_by=${data.storefrontUpdatedBy ?? null}, updated_at=now() where id='storefront'`;
     }
     return result;
   }) as Promise<T>);
@@ -98,5 +136,8 @@ export function withRouteState<A extends unknown[], T>(handler: (...args: A) => 
   return (...args: A) => withDatabaseState(() => handler(...args));
 }
 export function withPageState<P, T>(page: (props: P) => T | Promise<T>) {
-  return (props: P) => withDatabaseState(() => page(props), false);
+  return async (props: P) => {
+    if (!usesDatabase() || stateContext.getStore()) return page(props);
+    return stateContext.run(await pageSnapshot(), () => page(props));
+  };
 }

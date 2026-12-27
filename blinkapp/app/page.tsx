@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { withPageState } from "@/lib/database-state";
-import { isStorefrontOpen } from "@/lib/storefront-service";
+import { readStorefrontOpen } from "@/lib/database-state";
 import { Sparkles, WandSparkles } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/", title: "BlinkBox | AI Surprise Gifting", description: "Thoughtful surprise gifts within a budget you control." } };
 
-function HomePage() {
-  const open = isStorefrontOpen();
+export default async function HomePage() {
+  const open = await readStorefrontOpen();
   return (
     <main className="page home-page">
       <section className="hero hero-single home-quiet">
@@ -32,5 +31,3 @@ function HomePage() {
     </main>
   );
 }
-
-export default withPageState(HomePage);
