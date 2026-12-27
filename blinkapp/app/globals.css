@@ -1074,3 +1074,17 @@ th {
     font-size: 30px;
   }
 }
+
+.info-page { max-width: 860px; overflow-wrap: anywhere; }
+.info-page h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.08; margin-top: 18px; }
+.info-page p, .info-page li { line-height: 1.65; }
+.info-page .lede { max-width: 70ch; }
+.info-page article, .info-page details { margin-top: 18px; }
+.info-page article p:last-child, .info-page details p { margin-bottom: 0; }
+.info-page details p { margin-top: 12px; }
+.info-page summary { cursor: pointer; font-size: 18px; font-weight: 800; }
+.info-page a:not(.button), .info-home, .site-footer > a { font-weight: 750; color: var(--color-ink); text-decoration: underline; text-underline-offset: 4px; }
+.info-page a:not(.button):hover, .info-home:hover { color: var(--color-teal-dark); }
+.info-page .guide-list { display: grid; gap: 20px; padding: 0; list-style: none; }
+.info-page .guide-list h2 { font-size: 22px; margin-bottom: 8px; }
+.info-page .guide-list p { margin: 0; }

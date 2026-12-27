@@ -1,5 +1,10 @@
 import type { MetadataRoute } from "next";
-// Staging and the not-yet-launched production site are intentionally not indexed.
+import { absolute, publicSite } from "@/lib/discovery";
+
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: "*", disallow: "/" } };
+  if (!publicSite) return { rules: { userAgent: "*", disallow: "/" } };
+  return {
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/payment/"] },
+    sitemap: absolute("/sitemap.xml")
+  };
 }
