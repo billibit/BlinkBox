@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/env";
 import { getState } from "@/lib/mock-store";
 import { isStorefrontOpen } from "@/lib/storefront-service";
 import { withPageState } from "@/lib/database-state";
@@ -26,10 +27,10 @@ function AdminPage() {
       </section>
       <section className="card stack">
         <h2>Storefront</h2>
-        <p role="status"><strong>{open ? "Open" : "Closed"}</strong> · Staging only</p>
+        <p role="status"><strong>{open ? "Open" : "Closed"}</strong> · {isProduction ? "Production" : "Staging only"}</p>
         <p className="muted">Closing blocks new onboarding, payment setup, gift approvals and scheduling. Existing account support and payment reconciliation remain available.</p>
         <form action="/api/admin/storefront" method="post">
-          <button type="submit" name="status" value={open ? "closed" : "open"} className={open ? "danger" : "button"}>{open ? "Close storefront" : "Open staging storefront"}</button>
+          <button type="submit" name="status" value={open ? "closed" : "open"} className={open ? "danger" : "button"}>{open ? "Close storefront" : "Open storefront"}</button>
         </form>
       </section>
       <section className="grid">
@@ -38,7 +39,7 @@ function AdminPage() {
         <StatCard label="Catalog items" value={String(listCatalogItems().length)} tone="sunny" />
         <StatCard label="Support requests" value={String(listSupportRequests().length)} tone="sky" />
       </section>
-      <section className="card stack"><h2>Notifications</h2><p>{getState().notifications.filter(note => note.status === "pending").length} pending staging emails</p><form method="post" action="/api/admin/notifications"><button type="submit">Send pending test emails</button></form></section>
+      <section className="card stack"><h2>Notifications</h2><p>{getState().notifications.filter(note => note.status === "pending").length} pending emails</p><form method="post" action="/api/admin/notifications"><button type="submit">Send pending emails</button></form></section>
     </main>
   );
 }

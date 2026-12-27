@@ -1,6 +1,6 @@
 import { withDatabaseState } from "./database-state";
 import { Resend } from "resend";
-import { env } from "./env";
+import { env, isProduction } from "./env";
 import { getState } from "./mock-store";
 import { usesDatabase } from "./state-context";
 import { nowIso } from "./utils";
@@ -11,7 +11,7 @@ export function enqueueNotification(input: { id: string; userId: string; subject
 }
 
 export async function flushNotifications(ids?: string[]) {
-  if (!usesDatabase() || !env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || process.env.VERCEL_ENV === "production") throw new Error("Staging email not configured");
+  if (!usesDatabase() || !env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) throw new Error("Email not configured");
   const resend = new Resend(env.RESEND_API_KEY);
   const pending = await withDatabaseState(() => getState().notifications.flatMap(note => {
     if (note.status !== "pending" || (ids && !ids.includes(note.id))) return [];
@@ -22,9 +22,9 @@ export async function flushNotifications(ids?: string[]) {
   const sent = new Set<string>();
   for (const { note, to } of pending) {
     try {
-      const options = { idempotencyKey: `blinkbox-preview/${note.id}`, signal: AbortSignal.timeout(6000) };
+      const options = { idempotencyKey: `blinkbox-${isProduction ? "production" : "preview"}/${note.id}`, signal: AbortSignal.timeout(6000) };
       const result = await resend.emails.send({
-        from: env.RESEND_FROM_EMAIL, to, subject: `[BlinkBox Staging] ${note.subject}`, text: note.message
+        from: env.RESEND_FROM_EMAIL, to, subject: `${isProduction ? "[BlinkBox]" : "[BlinkBox Staging]"} ${note.subject}`, text: note.message
       }, options);
       if (result.data?.id) sent.add(note.id);
     } catch { /* Keep pending for retry using the same key. */ }

@@ -1,3 +1,4 @@
+import { isDeployment } from "@/lib/env";
 import { isStorefrontOpen, closedResponse } from "@/lib/storefront-service";
 import { withDatabaseState } from "@/lib/database-state";
 import { requireAdmin } from "@/lib/auth";
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
   const asOf = new Date();
   const target = new URL("/admin/decisions", request.url);
   let picks: Map<string, PickResult> | undefined;
-  if (process.env.VERCEL_ENV === "preview") {
+  if (isDeployment) {
     const plans = await withDatabaseState(async () => {
       await requireAdmin();
       return isStorefrontOpen() ? duePlans(asOf) : null;

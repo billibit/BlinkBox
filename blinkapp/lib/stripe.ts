@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { usesDatabase } from "./state-context";
-import { env } from "./env";
+import { env, isProduction } from "./env";
 import { getState } from "./mock-store";
 import type {
   CheckoutSetupSession,
@@ -11,15 +11,19 @@ import type {
 import { makeId, nowIso } from "./utils";
 
 let stripeClient: Stripe | null = null;
-export const stripeTags = { store: "blinkbox-preview", business: "BlinkBox", channel: "gift" } as const;
+export const stripeTags = { store: isProduction ? "blinkbox-production" : "blinkbox-preview", business: "BlinkBox", channel: "gift" } as const;
 export function ownsStripeMetadata(metadata: Stripe.Metadata | null | undefined): metadata is Stripe.Metadata {
   return metadata?.store === stripeTags.store && metadata.business === stripeTags.business && metadata.channel === stripeTags.channel;
 }
 
 function getStripeClient() {
-  if (process.env.VERCEL_ENV === "production") throw new Error("Production payments disabled");
-  if (usesDatabase() && !env.STRIPE_SECRET_KEY?.startsWith("sk_test_") && !env.STRIPE_SECRET_KEY?.startsWith("rk_test_")) throw new Error("Staging requires a Stripe test key");
-  if (env.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY)) throw new Error("Live Stripe payments disabled");
+  const key = env.STRIPE_SECRET_KEY;
+  if (isProduction) {
+    if (!key?.startsWith("rk_live_") || !env.STRIPE_WEBHOOK_SECRET?.startsWith("whsec_") ||
+        process.env.BLINKBOX_USE_DEMO_STRIPE_CHECKOUT === "1") throw new Error("Live Stripe configuration required");
+  } else if ((usesDatabase() || key) && !/^(sk|rk)_test_/.test(key ?? "")) {
+    throw new Error("Live Stripe payments disabled outside production");
+  }
   if (
     !env.STRIPE_SECRET_KEY ||
     process.env.VITEST === "true" ||
@@ -33,7 +37,7 @@ function getStripeClient() {
 }
 
 let verifiedStripeClient: Stripe | null = null;
-async function verifiedTestStripe() {
+async function verifiedStripe() {
   const stripe = getStripeClient();
   if (stripe && verifiedStripeClient !== stripe) {
     if (!env.STRIPE_ACCOUNT_ID) throw new Error("Expected Stripe account ID required");
@@ -62,11 +66,11 @@ export async function createSetupSession(input: {
   budget: PaymentBudget | null;
   requestUrl: string;
 }) {
-  const stripe = await verifiedTestStripe();
+  const stripe = await verifiedStripe();
   const origin = originFromRequestUrl(input.requestUrl);
 
   if (!stripe) {
-    if (usesDatabase()) throw new Error("Stripe test mode is required in staging");
+    if (usesDatabase()) throw new Error("Stripe configuration required");
     return createDemoCheckoutSession({
       userId: input.user.id,
       budgetId: input.budget?.id,
@@ -127,7 +131,7 @@ export async function createSetupSession(input: {
     }
   );
 
-  if (session.livemode || !session.url || !ownsStripeMetadata(session.metadata)) throw new Error("Unexpected checkout session");
+  if (session.livemode !== isProduction || !session.url || !ownsStripeMetadata(session.metadata)) throw new Error("Unexpected checkout session");
   const state = getState();
   if (!state.checkoutSetupSessions.some(candidate => candidate.id === session.id)) {
     state.checkoutSetupSessions.push({ id: session.id, userId: input.user.id, budgetId: input.budget?.id,
@@ -147,11 +151,11 @@ export async function createSetupSession(input: {
 
 export async function retrieveCompletedSetupSession(sessionId: string) {
   if (sessionId.startsWith("cs_demo")) {
-    if (usesDatabase()) throw new Error("Demo sessions are not accepted in staging");
+    if (usesDatabase()) throw new Error("Demo sessions are not accepted on deployments");
     return completeDemoCheckoutSession(sessionId);
   }
 
-  const stripe = await verifiedTestStripe();
+  const stripe = await verifiedStripe();
   if (!stripe) {
     throw new Error("Stripe is not configured for this checkout session");
   }
@@ -159,7 +163,7 @@ export async function retrieveCompletedSetupSession(sessionId: string) {
   const session = await stripe.checkout.sessions.retrieve(sessionId, {
     expand: ["setup_intent"]
   });
-  if (session.livemode || !ownsStripeMetadata(session.metadata)) throw new Error("Foreign Stripe session");
+  if (session.livemode !== isProduction || !ownsStripeMetadata(session.metadata)) throw new Error("Foreign Stripe session");
   const bound = getState().checkoutSetupSessions.find(candidate => candidate.id === session.id);
   if (!bound || bound.userId !== session.metadata?.blinkbox_user_id || bound.budgetId !== session.metadata?.blinkbox_budget_id) throw new Error("Unknown checkout session");
   if (session.mode !== "setup") {
@@ -173,7 +177,7 @@ export async function retrieveCompletedSetupSession(sessionId: string) {
     typeof session.setup_intent === "string"
       ? await stripe.setupIntents.retrieve(session.setup_intent)
       : session.setup_intent;
-  if (!setupIntent || setupIntent.status !== "succeeded" || setupIntent.livemode || !ownsStripeMetadata(setupIntent.metadata) || setupIntent.metadata.blinkbox_user_id !== bound.userId || setupIntent.metadata.blinkbox_budget_id !== bound.budgetId || setupIntent.metadata.blinkbox_consent_accepted_at !== bound.consentAcceptedAt) {
+  if (!setupIntent || setupIntent.status !== "succeeded" || setupIntent.livemode !== isProduction || !ownsStripeMetadata(setupIntent.metadata) || setupIntent.metadata.blinkbox_user_id !== bound.userId || setupIntent.metadata.blinkbox_budget_id !== bound.budgetId || setupIntent.metadata.blinkbox_consent_accepted_at !== bound.consentAcceptedAt) {
     throw new Error("SetupIntent did not succeed");
   }
 
@@ -325,9 +329,9 @@ export async function createPaymentIntent(input: {
   userId: string; orderId: string; decisionId: string; budgetId: string; periodKey: string;
   amountCents: number; idempotencyKey: string; customerId: string; paymentMethodId: string;
 }) {
-  const stripe = await verifiedTestStripe();
+  const stripe = await verifiedStripe();
   if (!stripe) {
-    if (usesDatabase()) throw new Error("Stripe test mode is required");
+    if (usesDatabase()) throw new Error("Stripe configuration required");
     return { id: makeId("pi_demo"), status: "succeeded" as const, amount: input.amountCents };
   }
   const customer = await stripe.customers.retrieve(input.customerId);
@@ -344,15 +348,15 @@ export async function createPaymentIntent(input: {
 }
 
 export async function retrieveGiftPaymentIntent(id: string) {
-  const stripe = await verifiedTestStripe();
-  if (!stripe) throw new Error("Stripe test mode is required");
+  const stripe = await verifiedStripe();
+  if (!stripe) throw new Error("Stripe configuration required");
   return stripe.paymentIntents.retrieve(id);
 }
 
 export async function createGiftRefund(order: import("./types").Order) {
-  const stripe = await verifiedTestStripe();
+  const stripe = await verifiedStripe();
   if (!stripe || !order.stripePaymentIntentId) throw new Error("Stripe payment required");
   const intent = await stripe.paymentIntents.retrieve(order.stripePaymentIntentId);
-  if (intent.livemode || !ownsStripeMetadata(intent.metadata) || intent.metadata.order !== order.id || intent.amount_received !== order.amountCents || intent.status !== "succeeded") throw new Error("Refund payment ownership mismatch");
+  if (intent.livemode !== isProduction || !ownsStripeMetadata(intent.metadata) || intent.metadata.order !== order.id || intent.amount_received !== order.amountCents || intent.status !== "succeeded") throw new Error("Refund payment ownership mismatch");
   return stripe.refunds.create({ payment_intent: intent.id, amount: order.amountCents, metadata: { ...stripeTags, order: order.id, blinkbox_user_id: order.userId, blinkbox_budget_id: order.budgetId } }, { idempotencyKey: `gift-refund:${order.id}` });
 }

@@ -1,3 +1,4 @@
+import { isProduction } from "./env";
 import { requireUnpausedSchedule } from "./schedule-service";
 import { enqueueNotification } from "./notification-service";
 import type Stripe from "stripe";
@@ -84,7 +85,7 @@ export async function completePaymentSetupFromSession(input: {
   if (budget && !getState().schedules.some(schedule => schedule.userId === input.userId)) {
     getState().schedules.push({ id: makeId("sched"), userId: input.userId, cadence: budget.periodType, nextRunAt: nowIso(), paused: false });
   }
-  enqueueNotification({ id: `setup:${session.id}`, userId: input.userId, subject: "Your budget is ready", message: "Your payment method is saved in BlinkBox staging. No gift is charged without admin approval." });
+  enqueueNotification({ id: `setup:${session.id}`, userId: input.userId, subject: "Your budget is ready", message: isProduction ? "Your payment method is saved. No gift is charged without admin approval." : "Your payment method is saved in BlinkBox staging. No gift is charged without admin approval." });
   return method;
 }
 
@@ -123,7 +124,7 @@ export function upsertSavedPaymentMethod(input: {
 
 export function reconcileGiftPayment(order: Order, intent: Stripe.PaymentIntent) {
   const decision = getState().decisions.find(candidate => candidate.id === order.decisionId);
-  if (intent.livemode || !ownsStripeMetadata(intent.metadata) || intent.metadata.order !== order.id ||
+  if (intent.livemode !== isProduction || !ownsStripeMetadata(intent.metadata) || intent.metadata.order !== order.id ||
       intent.metadata.blinkbox_user_id !== order.userId || intent.metadata.blinkbox_budget_id !== order.budgetId ||
       intent.metadata.blinkbox_decision_id !== order.decisionId || intent.metadata.blinkbox_period_key !== order.periodKey ||
       intent.amount !== order.amountCents || intent.currency !== order.currency ||
@@ -155,7 +156,7 @@ function finishGiftCharge(order: Order, intentId: string) {
     stripePaymentIntentId: intentId, idempotencyKey, createdAt: nowIso() });
   order.stripePaymentIntentId = intentId;
   order.status = "manual_fulfillment";
-  enqueueNotification({ id: `order:${order.id}`, userId: order.userId, subject: "Your surprise is being prepared", message: "Your approved test gift payment was confirmed in the BlinkBox staging environment. Your surprise will be prepared next." });
+  enqueueNotification({ id: `order:${order.id}`, userId: order.userId, subject: "Your surprise is being prepared", message: isProduction ? "Your approved gift payment was confirmed. Your surprise will be prepared next." : "Your approved test gift payment was confirmed in the BlinkBox staging environment. Your surprise will be prepared next." });
   const decision = getState().decisions.find(candidate => candidate.id === order.decisionId);
   if (decision) decision.status = "order_created";
 }
@@ -201,6 +202,6 @@ export function reconcileGiftRefund(refund: Stripe.Refund) {
   if (getState().ledger.some(entry => entry.idempotencyKey === key)) return;
   getState().ledger.push({ id: makeId("ledger"), userId: order.userId, orderId: order.id, budgetId: order.budgetId, periodKey: order.periodKey, type: "refund", amountCents: order.amountCents, stripePaymentIntentId: order.stripePaymentIntentId, idempotencyKey: key, createdAt: nowIso() });
   order.status = "refunded";
-  enqueueNotification({ id: `refund:${order.id}`, userId: order.userId, subject: "Your test payment was refunded", message: "Your BlinkBox staging gift payment was refunded. No real payment was made." });
+  enqueueNotification({ id: `refund:${order.id}`, userId: order.userId, subject: isProduction ? "Your payment was refunded" : "Your test payment was refunded", message: isProduction ? "Your BlinkBox gift payment was refunded. Refunds do not replenish your period budget." : "Your BlinkBox staging gift payment was refunded. No real payment was made." });
   // The existing consent policy explicitly does not restore budget room.
 }

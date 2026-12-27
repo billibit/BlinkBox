@@ -1,4 +1,4 @@
-import { env } from "@/lib/env";
+import { env, isProduction } from "@/lib/env";
 import { completePaymentSetupFromSession, reconcileGiftPayment, reconcileGiftRefund } from "@/lib/payment-service";
 import { ownsStripeMetadata, retrieveGiftPaymentIntent } from "@/lib/stripe";
 import { withDatabaseState } from "@/lib/database-state";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   try {
     event = Stripe.webhooks.constructEvent(await request.text(), request.headers.get("stripe-signature") ?? "", env.STRIPE_WEBHOOK_SECRET);
   } catch { return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 400 }); }
-  if (event.livemode) return NextResponse.json({ received: true });
+  if (event.livemode !== isProduction || (event.account && event.account !== env.STRIPE_ACCOUNT_ID)) return NextResponse.json({ received: true });
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object;

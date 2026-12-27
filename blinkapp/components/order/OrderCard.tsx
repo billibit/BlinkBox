@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/env";
 import type { Order, GiftItem } from "@/lib/types";
 import { currency } from "@/lib/utils";
 import { StatusBadge } from "../ui/StatusBadge";
@@ -52,7 +53,7 @@ export function OrderCard({ order, item, admin = false }: { order: Order; item: 
         </form>
       ) : null}
       {admin && order.status === "payment_pending" && <form action={`/api/decisions/${order.decisionId}/approve`} method="post"><button type="submit">Reconcile / retry payment</button></form>}
-      {admin && ["manual_fulfillment", "paid", "fulfilled"].includes(order.status) && <form action={`/api/orders/${order.id}/refund`} method="post"><button className="danger" type="submit">Refund full test payment</button></form>}
+      {admin && ["manual_fulfillment", "paid", "fulfilled"].includes(order.status) && <form action={`/api/orders/${order.id}/refund`} method="post"><button className="danger" type="submit">{isProduction ? "Refund full payment" : "Refund full test payment"}</button></form>}
       {!admin && order.status === "fulfilled" ? (
         <div className="actions">
           <a className="button secondary" href={`/feedback/${order.id}`}>

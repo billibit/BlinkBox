@@ -1,13 +1,13 @@
 import { createClient, type User as SupabaseUser } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { env } from "./env";
+import { env, isDeployment, isProduction } from "./env";
 import { getState } from "./mock-store";
 
-export const previewOrigin = "https://preview.blinkboxai.com";
+export const adminOrigin = isProduction ? "https://www.blinkboxai.com" : "https://preview.blinkboxai.com";
 
 export async function googleClient() {
   const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!key || !env.NEXT_PUBLIC_SUPABASE_URL || process.env.VERCEL_ENV !== "preview") return null;
+  if (!key || !env.NEXT_PUBLIC_SUPABASE_URL || !isDeployment) return null;
   const jar = await cookies();
   const name = "__Host-bb-admin-pkce";
   // Persist only the short-lived verifier. The app issues its own signed session.

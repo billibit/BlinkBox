@@ -17,9 +17,12 @@ const envSchema = z.object({
   RESEND_FROM_EMAIL: z.string().optional()
 });
 
+export const isProduction = process.env.VERCEL_ENV === "production";
+export const isDeployment = isProduction || process.env.VERCEL_ENV === "preview";
+
 const rawEnv = {
   ...process.env,
-  POSTGRES_URL: process.env.POSTGRES_URL ?? process.env.BLINKBOX_POSTGRES_URL,
+  POSTGRES_URL: process.env.POSTGRES_URL ?? (isProduction ? undefined : process.env.BLINKBOX_POSTGRES_URL),
   POSTGRES_URL_NON_POOLING:
     process.env.POSTGRES_URL_NON_POOLING ?? process.env.BLINKBOX_POSTGRES_URL_NON_POOLING,
   POSTGRES_PRISMA_URL:

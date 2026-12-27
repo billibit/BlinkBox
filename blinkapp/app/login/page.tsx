@@ -1,3 +1,4 @@
+import { isDeployment } from "@/lib/env";
 import { Send } from "lucide-react";
 import Link from "next/link";
 
@@ -13,12 +14,12 @@ export default async function LoginPage({
       <main className="page">
         <h1>Admin login</h1>
         {error && <p role="alert">Sign in with the Google account authorized for BlinkBox.</p>}
-        {process.env.VERCEL_ENV === "preview" ? (
+        {isDeployment ? (
           <form action="/api/auth/google" method="post" className="card stack">
             <button type="submit">Sign in with Google</button>
             <p>For authorized BlinkBox administrators only.</p>
           </form>
-        ) : <p>Administrator sign-in is available on Preview.</p>}
+        ) : <p>Administrator sign-in is available on hosted deployments.</p>}
       </main>
     );
   }

@@ -1,11 +1,10 @@
 import postgres from "postgres";
-import { env } from "./env";
+import { env, isProduction, isDeployment } from "./env";
 import { stateContext, usesDatabase } from "./state-context";
 import type { AppState } from "./types";
 
-// The existing relational MVP schema remains the source of truth. Staging is
-// deliberately isolated from public/production tables even on the same DB host.
-export const stagingSchema = "blinkbox_staging";
+const schema = isProduction ? "blinkbox_production" : "blinkbox_staging";
+const lock = isProduction ? "blinkbox-production-state" : "blinkbox-staging-state";
 const tables = {
   users: "users", addresses: "addresses", emailLoginTokens: "email_login_tokens",
   termsAcceptances: "terms_acceptances", paymentMethods: "payment_methods",
@@ -31,20 +30,22 @@ function encode(row: Row, previous?: Row) {
 }
 let pool: ReturnType<typeof postgres> | undefined;
 function database() {
-  if (!env.POSTGRES_URL) throw new Error("Staging database not configured");
+  if (!env.POSTGRES_URL) throw new Error("Database not configured");
   return pool ??= postgres(env.POSTGRES_URL, { max: 2, prepare: false, connect_timeout: 10 });
 }
 
 export async function withDatabaseState<T>(operation: () => T | Promise<T>, write = true): Promise<T> {
   if (!usesDatabase() || stateContext.getStore()) return operation();
-  // Production is intentionally disabled until staging is approved.
-  if (process.env.VERCEL_ENV === "production") throw new Error("Production launch is disabled");
   const outgoing: string[] = [];
   const result = await (database().begin(async tx => {
     if (!write) await tx`set transaction isolation level repeatable read`;
-    await tx`set local search_path to blinkbox_staging, pg_catalog`;
+    await tx`set local search_path to ${tx(schema)}, pg_catalog`;
+    if (isProduction) {
+      const [identity] = await tx`select current_user as role, current_schema() as namespace`;
+      if (identity.role !== "blinkbox_runtime" || identity.namespace !== schema) throw new Error("Incorrect production database identity");
+    }
     // Serialize MVP mutations, including storefront state and budget reservations.
-    if (write) await tx`select pg_advisory_xact_lock(hashtext('blinkbox-staging-state'))`;
+    if (write) await tx`select pg_advisory_xact_lock(hashtext(${lock}))`;
 
     const data = {} as AppState;
     const settings = await tx<{ is_open: boolean; updated_by: string | null }[]>`select is_open, updated_by from storefront_settings where id = 'storefront'`;
@@ -82,7 +83,7 @@ export async function withDatabaseState<T>(operation: () => T | Promise<T>, writ
     return result;
   }) as Promise<T>);
   // Never send on rollback or hold the transaction lock during provider I/O.
-  if (outgoing.length && process.env.VERCEL_ENV === "preview" && env.RESEND_API_KEY && env.RESEND_FROM_EMAIL) {
+  if (outgoing.length && isDeployment && env.RESEND_API_KEY && env.RESEND_FROM_EMAIL) {
     try {
       const { flushNotifications } = await import("./notification-service");
       await flushNotifications(outgoing);

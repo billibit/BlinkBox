@@ -1,4 +1,4 @@
-import { googleClient, googleAdmin, previewOrigin } from "@/lib/admin-google";
+import { googleClient, googleAdmin, adminOrigin } from "@/lib/admin-google";
 import { setOfficialSessionCookie } from "@/lib/auth";
 import { withDatabaseState } from "@/lib/database-state";
 import { nowIso } from "@/lib/utils";
@@ -6,8 +6,8 @@ import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const fail = () => NextResponse.redirect(previewOrigin + "/login?next=/admin&error=google", 303);
-  if (url.origin !== previewOrigin) return new NextResponse(null, { status: 403 });
+  const fail = () => NextResponse.redirect(adminOrigin + "/login?next=/admin&error=google", 303);
+  if (url.origin !== adminOrigin) return new NextResponse(null, { status: 403 });
   const code = url.searchParams.get("code");
   const client = await googleClient();
   if (!client || !code) return fail();
@@ -25,5 +25,5 @@ export async function GET(request: Request) {
   });
   if (!id) return fail();
   await setOfficialSessionCookie(id);
-  return NextResponse.redirect(previewOrigin + "/admin", 303);
+  return NextResponse.redirect(adminOrigin + "/admin", 303);
 }
