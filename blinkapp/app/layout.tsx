@@ -3,9 +3,10 @@ import { Gift } from "lucide-react";
 import Link from "next/link";
 import { AccountDock } from "@/components/account/AccountDock";
 import "./globals.css";
+import { origin } from "@/lib/discovery";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://blinkboxai.com"),
+  metadataBase: new URL(origin),
   title: { default: "BlinkBox | AI Surprise Gifting", template: "%s | BlinkBox" },
   description: "Discover thoughtful surprise gifts chosen by your AI companion, within a budget you control.",
   robots: { index: false, follow: false },
@@ -29,6 +30,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </header>
           {children}
           <footer className="site-footer">
+            <a href="/how-it-works">How it works</a>
+            <a href="/guides">Gift guides</a>
+            <a href="/faq">FAQ</a>
+            <a href="/about">About</a>
             <Link href="/support">Support</Link>
             <Link href="/terms">Terms</Link>
             <span>@copyrights BlinkBox AI company</span>

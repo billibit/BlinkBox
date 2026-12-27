@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { publicMetadata } from "@/lib/discovery";
 import {
   BUDGET_TERMS_VERSION,
   GENERAL_TERMS_VERSION,
@@ -6,7 +6,7 @@ import {
   renderGeneralTermsText
 } from "@/lib/terms-service";
 
-export const metadata: Metadata = { title: "Terms and Conditions", alternates: { canonical: "/terms" } };
+export const metadata = publicMetadata("/terms", "Terms and Conditions | BlinkBox", "Read the private beta terms for gift preferences, payment authorization, spending limits and refunds.");
 
 export const dynamic = "force-dynamic";
 
