@@ -5,6 +5,7 @@ export function tags(value = "") {
 }
 
 export function allowsGift(user: User, item: GiftItem) {
+  if (user.maxGiftCents && item.priceCents > user.maxGiftCents) return false;
   if (user.giftFormat && user.giftFormat !== "either" && item.type !== user.giftFormat) return false;
   return !tags(user.blockedCategories).includes(item.category.trim().toLowerCase());
 }

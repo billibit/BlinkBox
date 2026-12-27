@@ -1,17 +1,33 @@
+import type { User } from "./types";
 import { allowsGift, giftScore } from "./preferences";
 import { requireOpenStorefront } from "./storefront-service";
 import { getDefaultPaymentMethod } from "./payment-method-service";
 import { getShippingAddress } from "./address-service";
 import { usesDatabase } from "./state-context";
-import { findCatalogItem } from "./catalog-service";
 import { getActiveBudget, getRemainingBudget } from "./budget-service";
 import { getState } from "./mock-store";
-import { addDays, makeId, nextRandomMonthlyDate, nowIso } from "./utils";
+import { addDays, currency, makeId, nextRandomMonthlyDate, nowIso } from "./utils";
 
 export function requireUnpausedSchedule(userId: string) {
   if (getState().schedules.some(row => row.userId === userId && row.paused)) {
     throw new Error("Gift schedule is paused by an administrator");
   }
+}
+
+export function withinGiftFrequency(user: User, asOf = new Date()) {
+  if (!user.maxMonthlyGifts && !user.minGiftDays) return true;
+  const month = new Intl.DateTimeFormat("en-US", {
+    year: "numeric", month: "2-digit", timeZone: user.timezone
+  });
+  const current = month.format(asOf);
+  let count = 0;
+  for (const order of getState().orders) {
+    if (order.userId !== user.id || order.status === "failed") continue;
+    const approved = new Date(order.createdAt);
+    if (user.minGiftDays && asOf.getTime() - approved.getTime() < user.minGiftDays * 86400000) return false;
+    if (month.format(approved) === current) count++;
+  }
+  return !user.maxMonthlyGifts || count < user.maxMonthlyGifts;
 }
 
 export function listDueSchedules(asOf = new Date()) {
@@ -38,6 +54,10 @@ export function runDueSchedules(asOf = new Date()) {
       continue;
     }
 
+    if (!withinGiftFrequency(user, asOf)) {
+      schedule.nextRunAt = addDays(asOf, 1).toISOString();
+      continue;
+    }
     const dislikedItems = new Set(state.feedback.filter(feedback => !feedback.liked || feedback.rating <= 2).map(feedback => state.orders.find(order => order.id === feedback.orderId && order.userId === user.id)?.itemId).filter(Boolean));
     const item = state.catalog.filter(
       (candidate) =>
@@ -58,8 +78,10 @@ export function runDueSchedules(asOf = new Date()) {
       userId: schedule.userId,
       itemId: item.id,
       status: "pending_admin_review" as const,
-      reasoningText: buildReasoning(item.id),
-      contextState: "Configured budget period surprise window is due; ranked available gifts using stated preferences, prior feedback, shipping readiness and remaining budget.",
+      reasoningText: giftScore(user, item)
+        ? `${item.name} matches a stated preference or the ${user.personality ?? "cozy"} companion style.`
+        : `${item.name} is an available ${item.type} gift within the configured limits.`,
+      contextState: `Due ${schedule.nextRunAt}. Selected ${item.category} at ${currency(item.priceCents)} with ${currency(getRemainingBudget(user.id))} remaining.`,
       riskFlags: [],
       createdAt: nowIso()
     };
@@ -73,16 +95,11 @@ export function runDueSchedules(asOf = new Date()) {
   return created;
 }
 
-function buildReasoning(itemId: string) {
-  const item = findCatalogItem(itemId);
-  return item
-    ? `${item.name} fits the user's remaining budget and keeps the surprise thoughtful and low-risk.`
-    : "Gift candidate fits the user's remaining budget and safety guardrails.";
-}
-
 function nextDecisionDate(asOf: Date, budget: ReturnType<typeof getActiveBudget>) {
   if (!budget) return nextRandomMonthlyDate(asOf);
   const count = budget.periodIntervalCount;
+  // Spread subsequent runs across a day without shortening the selected cadence.
+  asOf = new Date(asOf.getTime() + Math.floor(Math.random() * 86400000));
   if (budget.periodType === "weekly") return addDays(asOf, 7 * count).toISOString();
   if (budget.periodType === "custom") return addDays(asOf, count).toISOString();
   const next = new Date(asOf); next.setMonth(next.getMonth() + count); return next.toISOString();

@@ -36,7 +36,11 @@ export function fulfillOrder(input: {
   order.trackingCode = input.trackingCode;
   order.fulfillmentNotes = input.fulfillmentNotes;
   order.fulfilledAt = nowIso();
-  enqueueNotification({ id: `fulfilled:${order.id}`, userId: order.userId, subject: "Your surprise has been fulfilled", message: `Your BlinkBox test gift is marked fulfilled.${order.trackingCode ? ` Tracking reference: ${order.trackingCode}.` : ""} When you are ready, leave feedback in your gift history.` });
+  const recipient = getState().users.find(user => user.id === order.userId);
+  const style = recipient?.personality ?? "cozy";
+  const reason = style === "curious" ? "Here’s something to explore" :
+    style === "bright" ? "A little lift for your day" : "A quiet treat for you";
+  enqueueNotification({ id: `fulfilled:${order.id}`, userId: order.userId, subject: "Your surprise has been fulfilled", message: `${reason} — your ${item?.category ?? "BlinkBox"} surprise is ready.${order.trackingCode ? ` Tracking reference: ${order.trackingCode}.` : ""} When you are ready, leave feedback in your gift history.` });
   return order;
 }
 

@@ -1,3 +1,4 @@
+import { getState } from "@/lib/mock-store";
 import { withPageState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -23,6 +24,8 @@ async function BudgetPage({
   if (!user) return null;
   const { setup } = await searchParams;
   const budget = getLatestBudget(user.id);
+  const entries = getState().ledger.filter(entry => entry.userId === user.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const period = getCurrentBudgetPeriod(user.id);
   const remainingBudget = getRemainingBudget(user.id);
   const paymentMethod = getDefaultPaymentMethod(user.id);
@@ -187,6 +190,19 @@ async function BudgetPage({
           ) : null}
         </section>
       </section>
+      {entries.length > 0 && (
+        <section className="card stack">
+          <h2>Payment history</h2>
+          <p>Refunds return money to your payment method without increasing the period budget.</p>
+          {entries.map(entry => (
+            <p key={entry.id}>
+              <strong>{entry.type} · {currency(entry.amountCents)}</strong>
+              {" · "}{new Date(entry.createdAt).toLocaleDateString("en-US", { timeZone: user.timezone })}
+              {entry.orderId && <span> · {entry.orderId}</span>}
+            </p>
+          ))}
+        </section>
+      )}
     </main>
   );
 }

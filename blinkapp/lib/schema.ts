@@ -58,6 +58,9 @@ export const users = pgTable("users", {
   giftFormat: text("gift_format"),
   favoriteCategories: text("favorite_categories"),
   blockedCategories: text("blocked_categories"),
+  maxMonthlyGifts: integer("max_monthly_gifts"),
+  minGiftDays: integer("min_gift_days"),
+  maxGiftCents: integer("max_gift_cents"),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()

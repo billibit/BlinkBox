@@ -16,6 +16,9 @@ const schema = z.object({
   giftFormat: z.enum(["digital", "physical", "either"]).optional(),
   favoriteCategories: z.string().trim().max(500).optional(),
   blockedCategories: z.string().trim().max(500).optional(),
+  maxMonthlyGifts: z.union([z.literal(""), z.coerce.number().int().min(1).max(31)]).optional(),
+  minGiftDays: z.union([z.literal(""), z.coerce.number().int().min(1).max(365)]).optional(),
+  maxGiftPrice: z.union([z.literal(""), z.coerce.number().min(0.5).max(500)]).optional(),
   aboutYourself: z.string().min(1),
   acceptedTerms: z.literal("on").optional()
 });
@@ -43,6 +46,9 @@ async function handlePOST(request: Request) {
   if (stateUser) {
     stateUser.name = input.name;
     stateUser.aboutYourself = input.aboutYourself;
+    if (input.maxMonthlyGifts !== undefined) stateUser.maxMonthlyGifts = input.maxMonthlyGifts || undefined;
+    if (input.minGiftDays !== undefined) stateUser.minGiftDays = input.minGiftDays || undefined;
+    if (input.maxGiftPrice !== undefined) stateUser.maxGiftCents = input.maxGiftPrice ? Math.round(input.maxGiftPrice * 100) : undefined;
     for (const key of ["personality", "giftFormat", "favoriteCategories", "blockedCategories"] as const) {
       if (input[key] !== undefined) Object.assign(stateUser, { [key]: input[key] });
     }

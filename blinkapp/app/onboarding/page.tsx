@@ -67,6 +67,20 @@ async function OnboardingPage({
           <label>Blocked categories
             <input name="blockedCategories" maxLength={500} placeholder="Enter exact category names, separated by commas" defaultValue={user?.blockedCategories} />
           </label>
+          <fieldset className="stack">
+            <legend>Optional gift limits</legend>
+            <p>Leave blank to use your budget and schedule.</p>
+            <label>Maximum gifts per calendar month
+              <input type="number" min="1" max="31" name="maxMonthlyGifts" defaultValue={user?.maxMonthlyGifts} />
+            </label>
+            <label>Minimum days between gifts
+              <input type="number" min="1" max="365" name="minGiftDays" defaultValue={user?.minGiftDays} />
+            </label>
+            <label>Maximum price per gift (USD)
+              <input type="number" min="0.50" max="500" step="0.01" name="maxGiftPrice"
+                defaultValue={user?.maxGiftCents ? user.maxGiftCents / 100 : undefined} />
+            </label>
+          </fieldset>
           <label className="check-row">
             <input name="acceptedTerms" type="checkbox" required />
             <span>

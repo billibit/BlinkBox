@@ -1,5 +1,5 @@
 import { allowsGift } from "./preferences";
-import { requireUnpausedSchedule } from "./schedule-service";
+import { requireUnpausedSchedule, withinGiftFrequency } from "./schedule-service";
 import { hasShippingAddress } from "./address-service";
 import { requireOpenStorefront } from "./storefront-service";
 import { getDefaultPaymentMethod } from "./payment-method-service";
@@ -44,6 +44,7 @@ export function prepareDecisionApproval(decisionId: string, adminId: string) {
 
   const recipient = state.users.find(user => user.id === decision.userId);
   if (!recipient || !allowsGift(recipient, item)) throw new Error("Gift conflicts with current preferences");
+  if (!withinGiftFrequency(recipient)) throw new Error("Gift frequency limit reached");
   if (item.type === "physical" && !hasShippingAddress(decision.userId)) throw new Error("Shipping address required before charge");
   if (!getActiveBudget(decision.userId)) {
     throw new Error("User does not have an active payment budget");

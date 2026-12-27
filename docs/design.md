@@ -79,7 +79,7 @@ Google redirects to the Supabase Auth callback. Supabase redirects back to `/api
 
 ### Gift lifecycle
 
-1. Onboarding captures companion style, gift format, favorite categories and blocked categories. The scheduler excludes blocked categories and incompatible formats before ranking eligible gifts. Approval checks these exclusions again. Category names match after trimming and lowercasing.
+1. Onboarding captures companion style, gift format, favorite categories and blocked categories. The scheduler excludes blocked categories and incompatible formats before ranking eligible gifts. Approval checks these exclusions again. Category names match after trimming and lowercasing. Optional limits cover price per gift, gifts per calendar month in the user’s timezone, and elapsed days between approvals. Pending payments and refunded purchases count toward frequency. Failed orders do not. Preview allows an immediate first review after successful setup. Later review times include a random delay of less than one day after the cadence interval.
 2. The budget form requires explicit consent before saving terms or starting Stripe setup. A successful setup saves a payment method. Only an approved gift can reserve budget and start an off-session charge.
 3. An administrator can pause a user's schedule independently of the customer's budget. A pause blocks new selections, approval and new charges. It does not cancel a payment already submitted to Stripe. Reconciliation and support remain available.
 4. A paid order moves to manual fulfilment. The recipient sees the status, payment amount and physical tracking reference. After fulfilment the recipient can see the gift name, receive digital instructions and leave feedback. Supplier notes remain private.

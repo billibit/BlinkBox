@@ -42,6 +42,9 @@ export type User = {
   giftFormat?: GiftType | "either";
   favoriteCategories?: string;
   blockedCategories?: string;
+  maxMonthlyGifts?: number;
+  minGiftDays?: number;
+  maxGiftCents?: number;
   emailVerifiedAt?: string;
   lastLoginAt?: string;
   createdAt: string;

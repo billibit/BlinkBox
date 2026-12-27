@@ -1,3 +1,4 @@
+import { getState } from "@/lib/mock-store";
 import { findCatalogItem } from "@/lib/catalog-service";
 import { withPageState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
@@ -10,6 +11,8 @@ async function GiftsPage() {
   const user = await getCurrentUser();
   if (!user) return null;
   const orders = listOrdersForUser(user.id);
+  const updates = getState().notifications.filter(note => note.userId === user.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
     <main className="page">
@@ -25,6 +28,17 @@ async function GiftsPage() {
           </section>
         )}
       </div>
+      {updates.length > 0 && (
+        <section className="card stack">
+          <h2>Updates</h2>
+          {updates.map(note => (
+            <article key={note.id}>
+              <h3>{note.subject}</h3>
+              <p>{note.message}</p>
+            </article>
+          ))}
+        </section>
+      )}
     </main>
   );
 }

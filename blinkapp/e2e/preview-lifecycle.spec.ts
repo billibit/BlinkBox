@@ -66,3 +66,36 @@ test("digital gift, feedback, support and retries keep one charge and one resolu
   resolveSupportRequest(ticket.id, "Duplicate");
   expect(ticket.resolution).toBe("First reply");
 });
+
+test("enforces price and monthly limits even when a paid gift was refunded", async () => {
+  const { withinGiftFrequency } = await import("../lib/schedule-service");
+  const state = getState();
+  const user = state.users[0];
+  user.maxGiftCents = 1199;
+  expect(runDueSchedules()).toHaveLength(0);
+  user.maxGiftCents = 1200;
+  state.schedules[0].nextRunAt = new Date().toISOString();
+  const [decision] = runDueSchedules();
+  user.maxMonthlyGifts = 1;
+  const order = await approveDecision(decision.id, "admin_1");
+  order.status = "refunded";
+  expect(withinGiftFrequency(user, new Date("2026-07-01T06:59:59Z"))).toBe(false);
+  expect(withinGiftFrequency(user, new Date("2026-07-01T07:00:00Z"))).toBe(true);
+  user.minGiftDays = 30;
+  expect(withinGiftFrequency(user, new Date("2026-07-01T07:00:00Z"))).toBe(false);
+  expect(withinGiftFrequency(user, new Date("2026-07-07T12:00:00Z"))).toBe(true);
+});
+
+test("an admin pause between reservation and charge blocks the intent until resumed", async () => {
+  const { prepareDecisionApproval, chargeApprovedOrder } = await import("../lib/decision-service");
+  const state = getState();
+  const [decision] = runDueSchedules();
+  const order = prepareDecisionApproval(decision.id, "admin_1");
+  state.schedules[0].paused = true;
+  await expect(chargeApprovedOrder(order.id)).rejects.toThrow(/paused/);
+  expect(order.stripePaymentIntentId).toBeUndefined();
+  expect(state.ledger).toHaveLength(0);
+  state.schedules[0].paused = false;
+  await chargeApprovedOrder(order.id);
+  expect(state.ledger).toHaveLength(1);
+});
