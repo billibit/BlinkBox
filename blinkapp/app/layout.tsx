@@ -30,10 +30,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </header>
           {children}
           <footer className="site-footer">
-            <a href="/how-it-works">How it works</a>
-            <a href="/guides">Gift guides</a>
-            <a href="/faq">FAQ</a>
-            <a href="/about">About</a>
+            <Link prefetch={false} href="/how-it-works">How it works</Link>
+            <Link prefetch={false} href="/guides">Gift guides</Link>
+            <Link prefetch={false} href="/faq">FAQ</Link>
+            <Link prefetch={false} href="/about">About</Link>
             <Link href="/support">Support</Link>
             <Link href="/terms">Terms</Link>
             <span>@copyrights BlinkBox AI company</span>

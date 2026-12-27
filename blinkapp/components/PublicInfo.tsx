@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { absolute } from "@/lib/discovery";
 
 export function JsonLd({ data }: { data: object }) {
@@ -9,13 +10,13 @@ export function JsonLd({ data }: { data: object }) {
 export function PublicInfo({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
   return (
     <main className="page info-page">
-      <a className="info-home" href="/">BlinkBox</a>
+      <Link prefetch={false} className="info-home" href="/">BlinkBox</Link>
       <h1>{title}</h1>
       <p className="lede">{intro}</p>
       {children}
       <div className="actions section-band">
-        <a className="button" href="/">Visit BlinkBox</a>
-        <a className="button secondary" href="/guides">Gift guides</a>
+        <Link prefetch={false} className="button" href="/">Visit BlinkBox</Link>
+        <Link prefetch={false} className="button secondary" href="/guides">Gift guides</Link>
       </div>
     </main>
   );
