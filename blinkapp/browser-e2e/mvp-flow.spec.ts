@@ -26,6 +26,7 @@ test.describe("BlinkBox browser flow", () => {
 
     await expect(page.getByRole("heading", { name: "Budget payment", exact: true })).toBeVisible();
     await page.getByLabel("Budget amount").fill("42");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/payment\/setup/);

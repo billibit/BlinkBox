@@ -69,6 +69,29 @@ Important constraints:
 - Budget reservations, orders, PaymentIntents, webhook handlers, fulfilment actions, notifications, refunds, and support actions must be idempotent.
 - Support actions append records instead of silently rewriting history.
 
+## Preview implementation and acceptance checks
+
+The Preview runs at `https://preview.blinkboxai.com`. The [release workflow](release.md) governs availability. Testing leaves both storefronts open. Preview uses the existing relational tables in `blinkbox_staging` and the BlinkBox Stripe sandbox. Production remains outside this rollout.
+
+### Identity and access
+
+Google redirects to the Supabase Auth callback. Supabase redirects back to `/api/auth/google/callback` on the Preview origin. The app exchanges the PKCE code and verifies the Google email against an existing authorized administrator before issuing an admin session. Customer email links cannot grant admin access. The customer session and administrator role are checked separately.
+
+### Gift lifecycle
+
+1. Onboarding captures companion style, gift format, favorite categories and blocked categories. The scheduler excludes blocked categories and incompatible formats before ranking eligible gifts. Approval checks these exclusions again. Category names match after trimming and lowercasing.
+2. The budget form requires explicit consent before saving terms or starting Stripe setup. A successful setup saves a payment method. Only an approved gift can reserve budget and start an off-session charge.
+3. An administrator can pause a user's schedule independently of the customer's budget. A pause blocks new selections, approval and new charges. It does not cancel a payment already submitted to Stripe. Reconciliation and support remain available.
+4. A paid order moves to manual fulfilment. The recipient sees the status, payment amount and physical tracking reference. After fulfilment the recipient can see the gift name, receive digital instructions and leave feedback. Supplier notes remain private.
+5. A support request may refer to an order owned by the customer. The first resolution remains visible to the customer. A full refund creates a separate ledger entry and does not replenish the period budget.
+
+### Operator checks
+
+- For a pending payment, match the order and the Stripe intent before retrying from Orders. Use the same order. Do not create another purchase to recover a timeout.
+- For a failed delivery, review the existing paid order and its support request. Record the replacement or refund against that order. Never charge again for a fulfilment retry.
+- Stripe sends signed events to `/api/stripe/webhook`. Keep the Vercel automation credential in the sandbox destination configuration. Never copy the credential into source, screenshots or reports. For HTTP 401 check deployment protection, for 400 check the endpoint signing secret, and for 503 check the order binding and database logs. Replay the same event and confirm a single ledger entry.
+- For a customer with a $20 monthly budget, verify $20 before approval, $15 after a $5 successful charge and $15 after a full refund. Confirm that replaying an event does not change those amounts.
+
 ## Key Workflows
 
 ### User Onboarding

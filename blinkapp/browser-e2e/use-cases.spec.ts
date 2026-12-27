@@ -90,6 +90,7 @@ test.describe("BlinkBox use cases", () => {
     await page.goto("/budget");
     await page.getByLabel("Budget amount").fill("72");
     await page.getByLabel("Period").selectOption("monthly");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await completePaymentSetup(page);
@@ -154,6 +155,7 @@ test.describe("BlinkBox use cases", () => {
 
     await page.goto("/budget");
     await page.getByLabel("Budget amount").fill("74");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget and continue to Stripe" }).click();
 
     await expect(page).toHaveURL(/checkout\.stripe\.com/);
@@ -213,6 +215,7 @@ test.describe("BlinkBox use cases", () => {
   test("admin approval is blocked when the gift exceeds the active budget", async ({ page }) => {
     await page.goto("/budget");
     await page.getByLabel("Budget amount").fill("5");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget" }).click();
     await completePaymentSetup(page);
 
@@ -234,6 +237,7 @@ test.describe("BlinkBox use cases", () => {
     await page.getByRole("button", { name: "Update status" }).click();
     await expect(page).toHaveURL(/\/budget\?setup=status_updated$/);
     await page.goto("/budget");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget" }).click();
     await completePaymentSetup(page);
 

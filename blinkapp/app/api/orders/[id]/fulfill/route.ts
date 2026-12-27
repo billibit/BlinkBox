@@ -6,6 +6,7 @@ import { z } from "zod";
 
 const schema = z.object({
   trackingCode: z.string().optional(),
+  deliveryMessage: z.string().trim().max(2000).optional(),
   fulfillmentNotes: z.string().min(1)
 });
 
@@ -18,6 +19,7 @@ async function handlePOST(request: Request, context: { params: Promise<{ id: str
     fulfillOrder({
       orderId: id,
       trackingCode: input.trackingCode,
+      deliveryMessage: input.deliveryMessage,
       fulfillmentNotes: input.fulfillmentNotes
     });
   } catch (error) {

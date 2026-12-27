@@ -15,6 +15,7 @@ export function listOrdersForUser(userId: string) {
 export function fulfillOrder(input: {
   orderId: string;
   trackingCode?: string;
+  deliveryMessage?: string;
   fulfillmentNotes: string;
 }) {
   const order = getState().orders.find((candidate) => candidate.id === input.orderId);
@@ -27,6 +28,10 @@ export function fulfillOrder(input: {
     throw new Error("Physical gifts require a shipping address before fulfilment");
   }
 
+  if (item?.type === "digital" && !input.deliveryMessage?.trim()) {
+    throw new Error("Enter delivery instructions for the recipient");
+  }
+  order.deliveryMessage = input.deliveryMessage?.trim() || undefined;
   order.status = "fulfilled";
   order.trackingCode = input.trackingCode;
   order.fulfillmentNotes = input.fulfillmentNotes;

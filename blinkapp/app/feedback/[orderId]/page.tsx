@@ -10,7 +10,7 @@ async function FeedbackPage({ params }: { params: Promise<{ orderId: string }> }
   if (!user) return null;
   const { orderId } = await params;
   const order = getOrderView(orderId);
-  if (!order || order.userId !== user.id) {
+  if (!order || order.userId !== user.id || order.status !== "fulfilled") {
     return (
       <main className="page">
         <h1>Gift feedback</h1>

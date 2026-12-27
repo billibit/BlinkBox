@@ -12,7 +12,7 @@ async function AdminOrdersPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if (!await getAdminUser()) redirect("/login");
+  if (!await getAdminUser()) redirect("/login?next=/admin");
   const { error } = await searchParams;
   const orders = listOrders();
 

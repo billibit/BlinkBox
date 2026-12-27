@@ -9,7 +9,7 @@ import { hasShippingAddress } from "@/lib/address-service";
 export const dynamic = "force-dynamic";
 
 async function AdminUsersPage() {
-  if (!await getAdminUser()) redirect("/login");
+  if (!await getAdminUser()) redirect("/login?next=/admin");
   const users = getState().users;
 
   return (
@@ -29,11 +29,14 @@ async function AdminUsersPage() {
               <th>Remaining budget</th>
               <th>Status</th>
               <th>Timezone</th>
+              <th>Gift schedule</th>
             </tr>
           </thead>
           <tbody>
             {users.map((user) => {
               const budget = getLatestBudget(user.id);
+              const schedules = getState().schedules.filter(row => row.userId === user.id);
+              const paused = schedules.some(row => row.paused);
               return (
                 <tr key={user.id}>
                   <td>{user.name}</td>
@@ -46,6 +49,16 @@ async function AdminUsersPage() {
                   <td>{budget ? currency(getRemainingBudget(user.id)) : "-"}</td>
                   <td>{budget?.status ?? "-"}</td>
                   <td>{user.timezone}</td>
+                  <td>
+                    {schedules.length ? (
+                      <form action="/api/admin/schedules" method="post">
+                        <input type="hidden" name="userId" value={user.id} />
+                        <button type="submit" name="action" value={paused ? "resume" : "pause"}>
+                          {paused ? "Resume gifts" : "Pause gifts"}
+                        </button>
+                      </form>
+                    ) : "No schedule"}
+                  </td>
                 </tr>
               );
             })}

@@ -1,3 +1,4 @@
+import { allowsGift, giftScore } from "./preferences";
 import { requireOpenStorefront } from "./storefront-service";
 import { getDefaultPaymentMethod } from "./payment-method-service";
 import { getShippingAddress } from "./address-service";
@@ -6,6 +7,12 @@ import { findCatalogItem } from "./catalog-service";
 import { getActiveBudget, getRemainingBudget } from "./budget-service";
 import { getState } from "./mock-store";
 import { addDays, makeId, nextRandomMonthlyDate, nowIso } from "./utils";
+
+export function requireUnpausedSchedule(userId: string) {
+  if (getState().schedules.some(row => row.userId === userId && row.paused)) {
+    throw new Error("Gift schedule is paused by an administrator");
+  }
+}
 
 export function listDueSchedules(asOf = new Date()) {
   return getState().schedules.filter(
@@ -32,16 +39,14 @@ export function runDueSchedules(asOf = new Date()) {
     }
 
     const dislikedItems = new Set(state.feedback.filter(feedback => !feedback.liked || feedback.rating <= 2).map(feedback => state.orders.find(order => order.id === feedback.orderId && order.userId === user.id)?.itemId).filter(Boolean));
-    const preferences = (user.aboutYourself ?? "").toLowerCase();
-    const score = (item: (typeof state.catalog)[number]) => [item.name, item.category, ...item.moodTags, ...item.personalityTags].flatMap(tag => tag.toLowerCase().split(/[^a-z0-9]+/)).filter(tag => tag.length >= 3 && preferences.includes(tag)).length;
     const item = state.catalog.filter(
       (candidate) =>
-        candidate.active &&
+        candidate.active && allowsGift(user, candidate) &&
         !dislikedItems.has(candidate.id) &&
         candidate.stock > 0 &&
         (candidate.type === "digital" || !usesDatabase() || !!getShippingAddress(schedule.userId)) &&
         candidate.priceCents <= getRemainingBudget(schedule.userId)
-    ).sort((a,b) => score(b) - score(a) || a.priceCents - b.priceCents)[0];
+    ).sort((a,b) => giftScore(user, b) - giftScore(user, a) || a.priceCents - b.priceCents)[0];
 
     if (!item) {
       schedule.nextRunAt = nextDecisionDate(asOf, budget);

@@ -98,6 +98,7 @@ async function BudgetPage({
               name="budgetAmount"
               type="number"
               min="5"
+              max="500"
               step="1"
               defaultValue={budget ? budget.budgetAmountCents / 100 : 35}
               required
@@ -120,6 +121,16 @@ async function BudgetPage({
               {new Date(period.periodEnd).toLocaleDateString()}.
             </p>
           ) : null}
+          {setup === "consent_required" && <p role="alert">Review and accept the budget terms to continue.</p>}
+          <p className="muted">
+            Stripe saves your payment method. During private beta, an admin must approve each
+            gift before we reserve funds or charge you. Refunds do not replenish your budget.
+          </p>
+          <label className="check-row">
+            <input type="checkbox" name="acceptedBudgetTerms" required />
+            I authorize BlinkBox to save my payment method and charge it automatically for
+            approved gifts up to the selected USD budget each period.
+          </label>
           <button type="submit">
             <Save size={18} strokeWidth={3} />
             Save budget and continue to Stripe

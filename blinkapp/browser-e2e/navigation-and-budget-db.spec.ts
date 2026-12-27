@@ -102,6 +102,7 @@ test.describe("navigation, page consistency, and budget persistence", () => {
     await page.goto("/budget");
     await page.getByLabel("Budget amount").fill("47");
     await page.getByLabel("Period").selectOption("monthly");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/payment\/setup/);

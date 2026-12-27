@@ -26,3 +26,16 @@ describe("admin decision flow", () => {
     expect(getState().budgetReservations[0]?.status).toBe("captured");
   });
 });
+
+it("an admin hold blocks new decisions and approvals without changing customer consent", async () => {
+  resetStateForTests();
+  const { listDueSchedules } = await import("../lib/schedule-service");
+  const state = getState();
+  state.schedules[0].paused = true;
+  expect(listDueSchedules()).toHaveLength(0);
+  await expect(approveDecision("decision_1", "admin_1")).rejects.toThrow(/paused/);
+  expect(state.budgets[0].status).toBe("active");
+  expect(state.orders).toHaveLength(0);
+  expect(state.budgetReservations).toHaveLength(0);
+  expect(state.ledger).toHaveLength(0);
+});

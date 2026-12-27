@@ -47,6 +47,26 @@ async function OnboardingPage({
               required
             />
           </label>
+          <label>Companion style
+            <select name="personality" defaultValue={user?.personality ?? "cozy"}>
+              <option value="cozy">Cozy</option>
+              <option value="curious">Curious</option>
+              <option value="bright">Bright</option>
+            </select>
+          </label>
+          <label>Gift format
+            <select name="giftFormat" defaultValue={user?.giftFormat ?? "either"}>
+              <option value="either">Physical or digital</option>
+              <option value="physical">Physical only</option>
+              <option value="digital">Digital only</option>
+            </select>
+          </label>
+          <label>Favorite categories
+            <input name="favoriteCategories" maxLength={500} placeholder="Tea, art, books" defaultValue={user?.favoriteCategories} />
+          </label>
+          <label>Blocked categories
+            <input name="blockedCategories" maxLength={500} placeholder="Enter exact category names, separated by commas" defaultValue={user?.blockedCategories} />
+          </label>
           <label className="check-row">
             <input name="acceptedTerms" type="checkbox" required />
             <span>

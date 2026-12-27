@@ -48,6 +48,7 @@ test.describe("BlinkBox user scenarios", () => {
     await expect(page).toHaveURL(/\/budget$/);
     await page.getByLabel("Budget amount").fill("64");
     await page.getByLabel("Period").selectOption("weekly");
+    await page.getByRole("checkbox", { name: /I authorize BlinkBox/ }).check();
     await page.getByRole("button", { name: "Save budget" }).click();
 
     await expect(page).toHaveURL(/\/payment\/setup/);

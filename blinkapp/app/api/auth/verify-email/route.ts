@@ -23,6 +23,10 @@ async function handleGET(request: Request) {
     return NextResponse.redirect(new URL("/login?error=missing_user", request.url));
   }
 
+  if (user.isAdmin || user.role === "admin") {
+    return NextResponse.redirect(new URL("/login?next=/admin", request.url), 303);
+  }
+
   const conflictingUser = state.users.find(
     (candidate) =>
       candidate.id !== user.id &&
@@ -40,7 +44,7 @@ async function handleGET(request: Request) {
   user.lastLoginAt = nowIso();
 
   await setOfficialSessionCookie(user.id);
-  return NextResponse.redirect(new URL(user.isAdmin ? "/admin" : "/budget", request.url));
+  return NextResponse.redirect(new URL("/budget", request.url));
 }
 
 export const GET = withRouteState(handleGET);

@@ -9,6 +9,7 @@ function budgetRequest(budgetAmount: string) {
   formData.set("periodType", "weekly");
   formData.set("periodIntervalCount", "1");
   formData.set("status", "active");
+  formData.set("acceptedBudgetTerms", "on");
 
   return new Request("http://localhost/api/budget", {
     method: "POST",
@@ -18,6 +19,15 @@ function budgetRequest(budgetAmount: string) {
 
 describe("budget setup route", () => {
   beforeEach(() => resetStateForTests());
+
+  it("does not accept terms or create a session without explicit consent", async () => {
+    const before = structuredClone(getState());
+    const data = await budgetRequest("42").formData();
+    data.delete("acceptedBudgetTerms");
+    const response = await POST(new Request("http://localhost/api/budget", { method: "POST", body: data }));
+    expect(response.headers.get("location")).toContain("consent_required");
+    expect(getState()).toEqual(before);
+  });
 
   it("saves budget terms and starts Stripe setup", async () => {
     const response = await POST(budgetRequest("42"));

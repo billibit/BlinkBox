@@ -35,7 +35,12 @@ async function handlePOST(request: Request) {
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
   const formData = await request.formData();
-  const input = schema.parse(Object.fromEntries(formData));
+  if (formData.get("acceptedBudgetTerms") !== "on") {
+    return NextResponse.redirect(new URL("/budget?setup=consent_required", request.url), 303);
+  }
+  const parsed = schema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid budget" }, { status: 400 });
+  const input = parsed.data;
   if (!hasAcceptedCurrentTerms(user.id, "general")) {
     return NextResponse.redirect(new URL("/onboarding?error=terms_required", request.url), 303);
   }

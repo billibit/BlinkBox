@@ -13,7 +13,7 @@ async function AdminDecisionsPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if (!await getAdminUser()) redirect("/login");
+  if (!await getAdminUser()) redirect("/login?next=/admin");
   const { error } = await searchParams;
   const decisions = listDecisions();
 

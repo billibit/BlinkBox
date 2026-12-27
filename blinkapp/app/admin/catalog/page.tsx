@@ -15,6 +15,8 @@ function CatalogForm({ item }: { item?: GiftItem }) {
     <label>Name<input name="name" required defaultValue={item?.name} /></label>
     <label>Type<select name="type" defaultValue={item?.type ?? "physical"}><option value="physical">Physical</option><option value="digital">Digital</option></select></label>
     <label>Category<input name="category" required defaultValue={item?.category} /></label>
+    <label>Mood tags<input name="moodTags" placeholder="Calm, playful" defaultValue={item?.moodTags.join(", ")} /></label>
+    <label>Personality tags<input name="personalityTags" placeholder="Cozy, curious, bright" defaultValue={item?.personalityTags.join(", ")} /></label>
     <label>Price (USD)<input name="price" type="number" step="0.01" min="0.5" max="500" required defaultValue={item ? item.priceCents / 100 : undefined} /></label>
     <label>Available stock<input name="stock" type="number" min="0" required defaultValue={item?.stock ?? 0} /></label>
     <label>Supplier/fulfilment notes<textarea name="supplierNotes" defaultValue={item?.supplierNotes} /></label>
@@ -23,7 +25,7 @@ function CatalogForm({ item }: { item?: GiftItem }) {
   </form>;
 }
 async function AdminCatalogPage() {
-  if (!await getAdminUser()) redirect("/login");
+  if (!await getAdminUser()) redirect("/login?next=/admin");
   const items = listCatalogItems();
 
   return (

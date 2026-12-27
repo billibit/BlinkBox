@@ -20,6 +20,9 @@ async function handlePOST(request: Request) {
   const input = schema.parse(Object.fromEntries(formData));
   const email = input.email.trim().toLowerCase();
   let user = findUserByEmail(email) ?? (await getCurrentUser({ allowSeedFallback: false }));
+  if (user?.isAdmin || user?.role === "admin") {
+    return NextResponse.redirect(new URL("/login?next=/admin", request.url), 303);
+  }
   if (!user) {
     if (!isStorefrontOpen()) return closedResponse();
     user = createAnonymousUser({ pendingEmail: email });

@@ -27,6 +27,7 @@ export function listSupportRequests() {
 export function resolveSupportRequest(id: string, resolution: string) {
   const request = getState().support.find((candidate) => candidate.id === id);
   if (!request) throw new Error("Support request not found");
+  if (request.status === "resolved") return request;
 
   request.status = "resolved";
   request.resolution = resolution;

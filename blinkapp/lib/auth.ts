@@ -48,7 +48,7 @@ export async function getOfficialSessionUser() {
 
 export async function getAdminUser() {
   const user = await getOfficialSessionUser();
-  return user?.isAdmin && user.status === "verified" ? user : null;
+  return user?.role === "admin" && user.isAdmin && user.status === "verified" ? user : null;
 }
 
 export async function getCurrentUser(options: { allowSeedFallback?: boolean } = {}) {

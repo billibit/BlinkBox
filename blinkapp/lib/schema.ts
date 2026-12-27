@@ -54,6 +54,10 @@ export const users = pgTable("users", {
   status: userStatusEnum("status").notNull().default("anonymous"),
   timezone: varchar("timezone", { length: 100 }).notNull().default("America/Los_Angeles"),
   aboutYourself: text("about_yourself"),
+  personality: text("personality"),
+  giftFormat: text("gift_format"),
+  favoriteCategories: text("favorite_categories"),
+  blockedCategories: text("blocked_categories"),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
@@ -226,6 +230,7 @@ export const orders = pgTable("orders", {
   stripePaymentMethodId: varchar("stripe_payment_method_id", { length: 255 }),
   trackingCode: varchar("tracking_code", { length: 255 }),
   fulfillmentNotes: text("fulfillment_notes"),
+  deliveryMessage: text("delivery_message"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   fulfilledAt: timestamp("fulfilled_at", { withTimezone: true })
 });

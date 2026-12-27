@@ -1,3 +1,5 @@
+import { allowsGift } from "./preferences";
+import { requireUnpausedSchedule } from "./schedule-service";
 import { hasShippingAddress } from "./address-service";
 import { requireOpenStorefront } from "./storefront-service";
 import { getDefaultPaymentMethod } from "./payment-method-service";
@@ -26,6 +28,7 @@ export function prepareDecisionApproval(decisionId: string, adminId: string) {
   if (!state.users.some(user => user.id === adminId && user.isAdmin && user.status === "verified")) throw new Error("Verified admin required");
   const decision = getDecision(decisionId);
   if (!decision) throw new Error("Decision not found");
+  requireUnpausedSchedule(decision.userId);
   if (decision.status === "approved") {
     const existing = state.orders.find(order => order.decisionId === decision.id);
     if (existing?.status === "payment_pending") return existing;
@@ -39,6 +42,8 @@ export function prepareDecisionApproval(decisionId: string, adminId: string) {
     throw new Error("Gift item is unavailable");
   }
 
+  const recipient = state.users.find(user => user.id === decision.userId);
+  if (!recipient || !allowsGift(recipient, item)) throw new Error("Gift conflicts with current preferences");
   if (item.type === "physical" && !hasShippingAddress(decision.userId)) throw new Error("Shipping address required before charge");
   if (!getActiveBudget(decision.userId)) {
     throw new Error("User does not have an active payment budget");

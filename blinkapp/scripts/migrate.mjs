@@ -11,7 +11,7 @@ try {
     await tx`set local search_path to blinkbox_staging, pg_catalog`;
     await tx`select pg_advisory_xact_lock(hashtext('blinkbox-staging-state'))`;
     await tx`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
-    const names = ['0000_initial_schema','0001_identity_terms','0002_staging_completion'];
+    const names = ['0000_initial_schema','0001_identity_terms','0002_staging_completion','0003_gift_preferences'];
     for (const name of names) {
       if ((await tx`select name from schema_migrations where name=${name}`).length) continue;
       await tx.unsafe(await readFile(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8'));

@@ -7,6 +7,8 @@ export function createFeedback(input: {
   liked: boolean;
   comment: string;
 }) {
+  const existing = getState().feedback.find(row => row.orderId === input.orderId);
+  if (existing) return existing;
   const feedback = {
     id: makeId("feedback"),
     orderId: input.orderId,

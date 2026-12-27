@@ -1,3 +1,4 @@
+import { requireUnpausedSchedule } from "./schedule-service";
 import { enqueueNotification } from "./notification-service";
 import type Stripe from "stripe";
 import { usesDatabase } from "./state-context";
@@ -169,6 +170,7 @@ export async function chargeGift(input: { userId: string; orderId: string; amoun
     reconcileGiftPayment(order, await retrieveGiftPaymentIntent(order.stripePaymentIntentId));
     return order.stripePaymentIntentId;
   }
+  requireUnpausedSchedule(order.userId);
   const budget = getLatestBudget(order.userId);
   const paymentMethod = getDefaultPaymentMethod(input.userId);
   const reservation = getState().budgetReservations.find(candidate => candidate.orderId === order.id && candidate.status === "reserved");

@@ -38,6 +38,10 @@ export type User = {
   status: UserStatus;
   timezone: string;
   aboutYourself?: string;
+  personality?: "cozy" | "curious" | "bright";
+  giftFormat?: GiftType | "either";
+  favoriteCategories?: string;
+  blockedCategories?: string;
   emailVerifiedAt?: string;
   lastLoginAt?: string;
   createdAt: string;
@@ -200,6 +204,7 @@ export type Order = {
   stripePaymentMethodId?: string;
   trackingCode?: string;
   fulfillmentNotes?: string;
+  deliveryMessage?: string;
   createdAt: string;
   fulfilledAt?: string;
 };

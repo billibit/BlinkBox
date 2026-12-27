@@ -12,6 +12,10 @@ import { z } from "zod";
 
 const schema = z.object({
   name: z.string().min(1),
+  personality: z.enum(["cozy", "curious", "bright"]).optional(),
+  giftFormat: z.enum(["digital", "physical", "either"]).optional(),
+  favoriteCategories: z.string().trim().max(500).optional(),
+  blockedCategories: z.string().trim().max(500).optional(),
   aboutYourself: z.string().min(1),
   acceptedTerms: z.literal("on").optional()
 });
@@ -19,7 +23,9 @@ const schema = z.object({
 async function handlePOST(request: Request) {
   if (!isStorefrontOpen()) return closedResponse();
   const formData = await request.formData();
-  const input = schema.parse(Object.fromEntries(formData));
+  const parsed = schema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return NextResponse.redirect(new URL("/onboarding?error=invalid", request.url), 303);
+  const input = parsed.data;
   if (input.acceptedTerms !== "on") {
     return NextResponse.redirect(new URL("/onboarding?error=terms_required", request.url), 303);
   }
@@ -37,6 +43,9 @@ async function handlePOST(request: Request) {
   if (stateUser) {
     stateUser.name = input.name;
     stateUser.aboutYourself = input.aboutYourself;
+    for (const key of ["personality", "giftFormat", "favoriteCategories", "blockedCategories"] as const) {
+      if (input[key] !== undefined) Object.assign(stateUser, { [key]: input[key] });
+    }
   }
 
   recordTermsAcceptance({

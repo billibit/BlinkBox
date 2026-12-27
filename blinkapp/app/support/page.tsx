@@ -1,3 +1,4 @@
+import { listOrdersForUser } from "@/lib/order-service";
 import { withPageState } from "@/lib/database-state";
 import { getCurrentUser } from "@/lib/auth";
 import { listSupportRequests } from "@/lib/support-service";
@@ -25,6 +26,15 @@ async function SupportPage() {
             </select>
           </label>
           <label>
+            Related order
+            <select name="orderId">
+              <option value="">General question</option>
+              {listOrdersForUser(user.id).map(order => (
+                <option key={order.id} value={order.id}>{order.id} · {order.status}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             Message
             <textarea name="message" required />
           </label>
@@ -38,7 +48,10 @@ async function SupportPage() {
           {requests.length ? (
             requests.map((request) => (
               <p key={request.id}>
+                <strong>{request.type} · {request.status}</strong><br />
+                {request.orderId && <span>{request.orderId}<br /></span>}
                 <span className="muted">{request.message}</span>
+                {request.resolution && <span><br />Reply from BlinkBox — {request.resolution}</span>}
               </p>
             ))
           ) : (

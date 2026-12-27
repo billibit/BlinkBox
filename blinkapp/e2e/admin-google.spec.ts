@@ -24,3 +24,20 @@ test("rejects cross-origin sign-in initiation", async () => {
   }));
   expect(response.status).toBe(403);
 });
+
+test("email links cannot initiate or restore administrator sessions", async () => {
+  const { resetStateForTests, getState } = await import("@/lib/mock-store");
+  const { POST: email } = await import("@/app/api/identity/email/route");
+  const { GET: verify } = await import("@/app/api/auth/verify-email/route");
+  const { createEmailLoginToken } = await import("@/lib/email-login-service");
+  resetStateForTests();
+  const address = "operator@blinkbox.test";
+  const body = new FormData();
+  body.set("email", address);
+  const response = await email(new Request("http://localhost/api/identity/email", { method: "POST", body }));
+  expect(response.headers.get("location")).toContain("next=/admin");
+  expect(getState().emailLoginTokens).toHaveLength(0);
+  const token = createEmailLoginToken({ userId: "admin_1", email: address });
+  const result = await verify(new Request("http://localhost/api/auth/verify-email?token=" + token));
+  expect(result.headers.get("location")).toBe("http://localhost/login?next=/admin");
+});

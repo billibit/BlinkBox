@@ -11,9 +11,13 @@ This workspace owns:
 
 The app remains the authority for approvals, payments, orders, fulfilment state, support, and audit history.
 
+## Availability and releases
+
+Keep BlinkBox open 24/7. Reserve the admin closure control for emergencies. Follow the [Preview to Production release workflow](../docs/release.md) for merges to `main`.
+
 ## Staging only (not production)
 
-Staging uses the original relational tables in the isolated `blinkbox_staging` PostgreSQL schema. No migration or seed writes to `public`. Preview and staging use Stripe test keys only; hosted requests never fall back to demo payments or seeded identities. The storefront is closed by default; a verified admin may open it for testing and close it again from `/admin`.
+Staging uses the original relational tables in the isolated `blinkbox_staging` PostgreSQL schema. No migration or seed writes to `public`. Preview and staging use Stripe test keys only. Hosted requests never fall back to demo payments or seeded identities. New staging settings currently start closed. During initial setup, a verified admin can open the storefront from `/admin` and leave it open.
 
 From `blinkapp/`, provision the schema and the authorized first admin using the existing local connection configuration:
 
@@ -22,9 +26,9 @@ node --env-file=.env.local scripts/migrate.mjs
 node --env-file=.env.local scripts/staging-admin.mjs YOUR_AUTHORIZED_ADMIN_EMAIL
 ```
 
-Use the pre-existing Preview environment settings for `AUTH_SECRET`, `POSTGRES_URL` (or its existing BlinkBox alias), `STRIPE_SECRET_KEY` (test), `STRIPE_ACCOUNT_ID` (the expected CloudYummy test account, same name as CloudYummy Store), `STRIPE_WEBHOOK_SECRET` (unique staging signing secret), and Resend settings. Create the Stripe test-mode webhook endpoint at the actual staging URL `/api/stripe/webhook`, subscribed to `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.canceled`, `refund.created`, `refund.updated`, and `refund.failed`. The metadata namespace is `store=blinkbox-preview`, `business=BlinkBox`, `channel=gift`. Existing CloudYummy rules remain unchanged. The canonical future public domain is `https://blinkboxai.com`; indexing is disabled until launch approval.
+Use the pre-existing Preview environment settings for `AUTH_SECRET`, `POSTGRES_URL` (or its existing BlinkBox alias), `STRIPE_SECRET_KEY` (test), `STRIPE_ACCOUNT_ID` (the BlinkBox sandbox account), `STRIPE_WEBHOOK_SECRET` (unique staging signing secret), and Resend settings. Create the Stripe test-mode webhook endpoint at the actual staging URL `/api/stripe/webhook`, subscribed to `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.canceled`, `refund.created`, `refund.updated`, and `refund.failed`. The metadata namespace is `store=blinkbox-preview`, `business=BlinkBox`, `channel=gift`. Existing CloudYummy rules remain unchanged. The canonical future public domain is `https://blinkboxai.com`; indexing is disabled until launch approval.
 
-After confirming staging credentials and migration, deploy only a Vercel Preview deployment (never pass `--prod`). Sign in with the authorized admin email, create a fictional test gift in Catalog, open staging, complete Stripe test Checkout, approve the gift, verify signed webhook/ledger, test fulfilment and refund, send queued staging emails from Admin, then close the storefront. Check that no real payment or production record was created.
+After confirming staging credentials and migration, deploy only a Vercel Preview deployment (never pass `--prod`). Sign in with a pre-authorized Google administrator account, create a fictional test gift in Catalog, complete Stripe test Checkout, approve the gift, verify signed webhook/ledger, test fulfilment and refund, and check notification records without sending external mail. Check that no real payment or production record was created. Leave the storefront open after testing.
 
 Local isolated checks:
 
